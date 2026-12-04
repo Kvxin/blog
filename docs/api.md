@@ -32,6 +32,7 @@
 | GET | `/publishing/jobs` | 分页发布记录（不返回完整日志） |
 | GET | `/publishing/jobs/:id` | 任务状态和构建日志 |
 | POST | `/publishing/jobs` | JSON `{remark?: string}` 触发快照构建发布，运行中返回 409 |
+| POST | `/publishing/rollback` | JSON `{releaseId,remark?: string}` 原子回滚至仍保留的历史发布版本 |
 | GET / PUT | `/ai/config` | 获取脱敏配置 / 保存 OpenAI 格式配置 |
 | POST | `/ai/models` | 使用已保存接口获取模型列表 |
 | POST | `/ai/test` | 使用已保存模型发送简短连通性请求 |

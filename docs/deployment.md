@@ -43,7 +43,8 @@ Node.js 运行文件，避免非 root 用户访问 `/root/.nvm`；更新 Node �
 
 更新博客：`pnpm deploy:web`。构建成功后复制到 releases 新版本，再原子更新
 `/www/blog-data/releases/current` 软链接；失败不会覆盖已上线版本。
-旧版本保留，不自动删除。后台更新：`pnpm build:admin`。后端更新：
+旧版本按 `PUBLISH_KEEP_RELEASES`（默认 10）自动清理，始终保留当前线上版本；
+Nginx 已为 `/_astro/` 与 `/admin/assets/` 开启 `immutable` 强缓存。后台更新：`pnpm build:admin`。后端更新：
 `pnpm db:generate && pnpm build:api && pnpm db:migrate`，然后重启 blog-api。
 
 后台已实现登录、数据库文章和碎碎念管理。登录账号与初始密码保存在 `.env`
@@ -102,5 +103,4 @@ GitHub Pages 工作流构建 `apps/web`，仅发布静态博客；后台和 API 
 GitHub Pages。当前 Astro site 仍是 `https://kvxin.github.io`，因此 canonical、
 RSS 和 sitemap 继续指向原 GitHub Pages 站点。确定正式域名后再调整 site。
 
-原 npm lockfile 移至 `docs/legacy/package-lock.json` 仅供参考，不再用于安装。
-历史已跟踪的 `.pnpm-store/v11/index.db` 保留，未删除；新的依赖缓存被忽略。
+原遗留文件 `docs/legacy/package-lock.json` 与 `.pnpm-store/v11/index.db` 已从 Git 清理。

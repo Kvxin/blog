@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { contentStatusSchema, healthResponseSchema } from '../src';
 import { postInputSchema, momentInputSchema, listQuerySchema } from '../src';
 import { taxonomyInputSchema, taxonomyUpdateSchema } from '../src';
-import { publishInputSchema } from '../src';
+import { publishInputSchema, publishRollbackSchema } from '../src';
 
 test('publication remarks are optional, trimmed, bounded and strictly validated', () => {
   assert.deepEqual(publishInputSchema.parse({}), { remark: '' });
@@ -13,6 +13,15 @@ test('publication remarks are optional, trimmed, bounded and strictly validated'
   assert.equal(publishInputSchema.safeParse({ remark: 1 }).success, false);
   assert.equal(publishInputSchema.safeParse({ remark: null }).success, false);
   assert.equal(publishInputSchema.safeParse({ command: 'bad' }).success, false);
+});
+
+test('rollback input validates release IDs strictly and trims optional remark', () => {
+  assert.deepEqual(publishRollbackSchema.parse({ releaseId: 'rel_2026-10', remark: '  回滚  ' }), { releaseId: 'rel_2026-10', remark: '回滚' });
+  assert.deepEqual(publishRollbackSchema.parse({ releaseId: 'cm123456' }), { releaseId: 'cm123456', remark: '' });
+  for (const releaseId of ['', '../other', '.hidden', 'a/b', '-leading-dash']) {
+    assert.equal(publishRollbackSchema.safeParse({ releaseId }).success, false);
+  }
+  assert.equal(publishRollbackSchema.safeParse({ releaseId: 'valid-id', extra: true }).success, false);
 });
 
 test('only supported content statuses are accepted', () => {

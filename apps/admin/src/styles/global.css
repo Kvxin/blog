@@ -15,9 +15,15 @@ body { margin: 0; -webkit-text-size-adjust: 100%; }
 .auth-loading { display: grid; place-items: center; padding: 24px; }
 .login-page { display: grid; place-items: center; padding: 24px; background: #f0f2f5; }
 .login-card { width: 100%; max-width: 460px; }
-.markdown-preview { min-height: 200px; padding: 16px; background: #fafafa; overflow-wrap: anywhere; }
+.markdown-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.markdown-editor-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: stretch; }
+.markdown-preview { min-height: 200px; padding: 16px; background: #fafafa; overflow-wrap: anywhere; border: 1px solid #f0f0f0; border-radius: 8px; }
+.markdown-editor-split .markdown-preview { max-height: 520px; overflow-y: auto; border: 1px solid #d9d9d9; border-radius: 8px; }
 .markdown-preview pre { overflow: auto; max-width: 100%; }
 .markdown-preview img { max-width: 100%; }
+@media (max-width: 991px) {
+  .markdown-editor-split { grid-template-columns: 1fr; }
+}
 .media-thumbnail { display: flex; align-items: center; justify-content: center; min-height: 150px; background: #fafafa; }
 .mobile-record-list { display: grid; gap: 12px; min-width: 0; }
 .mobile-record-fields { margin: 0; }

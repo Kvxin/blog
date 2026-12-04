@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
 import { PublishingService } from './publishing.service';
-import { publishInputSchema } from '@blog/contracts';
+import { publishInputSchema, publishRollbackSchema } from '@blog/contracts';
 import { parse } from '../../common/validation';
 
 @Controller('publishing')
@@ -12,5 +12,9 @@ export class PublishingController {
   @Post('jobs') start(@Body() body: unknown) {
     const { remark } = parse(publishInputSchema, body);
     return this.publishing.start(remark);
+  }
+  @Post('rollback') rollback(@Body() body: unknown) {
+    const { releaseId, remark } = parse(publishRollbackSchema, body);
+    return this.publishing.rollback(releaseId, remark);
   }
 }

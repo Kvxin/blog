@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Alert, App, Button, Card, Form, Input, Select, Space, Spin, Typography } from 'antd';
+import { Alert, App, Button, Card, DatePicker, Form, Input, Select, Space, Spin, Typography } from 'antd';
+import dayjs, { type Dayjs } from 'dayjs';
 import { useNavigate, useParams } from 'react-router-dom';
 import { postInputSchema, type PostInput, type PostRecord } from '@blog/contracts';
 import { request, errorMessage } from '../../lib/api-client';
@@ -12,40 +13,99 @@ import { TranslateButton } from '../ai/TranslateButton';
 
 type FormValues = Omit<PostInput, 'publishedAt'> & { publishedAt: string | null };
 const emptyTranslation = { locale: 'zh-cn', title: '', description: '', content: '', coverUrl: '' };
+
 export function PostEditor() {
   const { id } = useParams();
+  const justCreatedIdRef = useRef<string | null>(null);
+  const instanceKeyRef = useRef(0);
+  const prevIdRef = useRef(id);
+  if (prevIdRef.current !== id) {
+    if (!(prevIdRef.current === undefined && id && id === justCreatedIdRef.current)) {
+      instanceKeyRef.current += 1;
+      justCreatedIdRef.current = null;
+    }
+    prevIdRef.current = id;
+  }
+
   const query = useQuery({ queryKey: ['post', id], queryFn: () => request<PostRecord>(`/posts/${id}`), enabled: !!id });
   if (id && query.isPending) return <Spin />;
   if (id && query.isError) return <Alert type="error" title={errorMessage(query.error)} action={<Button onClick={() => void query.refetch()}>重试</Button>} />;
-  return <EditorForm key={id ?? 'new'} post={query.data} />;
+  return <EditorForm key={instanceKeyRef.current} post={query.data} isNew={!id} onCreated={(newId) => { justCreatedIdRef.current = newId; }} />;
 }
-function EditorForm({ post }: { post?: PostRecord }) {
+
+function EditorForm({ post, isNew, onCreated }: { post?: PostRecord; isNew: boolean; onCreated: (id: string) => void }) {
   const [form] = Form.useForm<FormValues>();
   const navigate = useNavigate();
   const client = useQueryClient();
   const { message, modal } = App.useApp();
+  const [currentPost, setCurrentPost] = useState(post);
   const [dirty, setDirty] = useState(false);
+  const saveModeRef = useRef<'stay' | 'exit'>('stay');
   useUnsavedChanges(dirty);
-  const mutation = useMutation({ mutationFn: async (values: FormValues) => {
-    const raw = { ...values, publishedAt: values.publishedAt ? new Date(values.publishedAt).toISOString() : null,
-      translations: values.translations.map((translation) => ({ ...translation, coverUrl: translation.coverUrl || null })) };
-    const result = postInputSchema.safeParse(raw);
-    if (!result.success) throw new Error(result.error.issues.map((issue) => issue.message).join('; '));
-    return request<PostRecord>(post ? `/posts/${post.id}` : '/posts', { method: post ? 'PUT' : 'POST',
-      body: post ? { ...result.data, expectedUpdatedAt: post.updatedAt } : result.data });
-  }, onSuccess: async () => {
-    setDirty(false);
-    await client.invalidateQueries({ queryKey: ['posts'] });
-    client.removeQueries({ queryKey: ['post', post?.id] });
-    message.success('文章已保存到数据库');
-    navigate('/posts');
-  }, onError: (error) => message.error(errorMessage(error)) });
+
+  const mutation = useMutation({
+    mutationFn: async (values: FormValues) => {
+      const target = currentPost;
+      const raw = {
+        ...values,
+        publishedAt: values.publishedAt ? new Date(values.publishedAt).toISOString() : null,
+        translations: values.translations.map((translation) => ({ ...translation, coverUrl: translation.coverUrl || null })),
+      };
+      const result = postInputSchema.safeParse(raw);
+      if (!result.success) throw new Error(result.error.issues.map((issue) => issue.message).join('; '));
+      return request<PostRecord>(target ? `/posts/${target.id}` : '/posts', {
+        method: target ? 'PUT' : 'POST',
+        body: target ? { ...result.data, expectedUpdatedAt: target.updatedAt } : result.data,
+      });
+    },
+    onSuccess: async (saved) => {
+      const mode = saveModeRef.current;
+      saveModeRef.current = 'stay';
+      setCurrentPost(saved);
+      setDirty(false);
+      client.setQueryData(['post', saved.id], saved);
+      await client.invalidateQueries({ queryKey: ['posts'] });
+      if (mode === 'exit') {
+        message.success('文章已保存到数据库');
+        navigate('/posts');
+      } else {
+        message.success('已保存修改，可继续编辑');
+        if (isNew && !currentPost) {
+          onCreated(saved.id);
+          navigate(`/posts/${saved.id}`, { replace: true });
+        }
+      }
+    },
+    onError: (error) => {
+      saveModeRef.current = 'stay';
+      message.error(errorMessage(error));
+    },
+  });
+
+  const submitStayRef = useRef<() => void>(() => {});
+  submitStayRef.current = () => {
+    if (mutation.isPending) return;
+    saveModeRef.current = 'stay';
+    form.submit();
+  };
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+        event.preventDefault();
+        submitStayRef.current();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   const back = () => {
     if (!dirty) return navigate('/posts');
     modal.confirm({ title: '放弃未保存的修改？', onOk: () => navigate('/posts'), okText: '放弃修改', cancelText: '继续编辑' });
   };
+
   return <>
-    <Typography.Title level={2}>{post ? '编辑文章' : '新建文章'}</Typography.Title>
+    <Typography.Title level={2}>{currentPost ? '编辑文章' : '新建文章'}</Typography.Title>
     <Alert type="info" showIcon title="保存后请到发布管理构建上线" description="设置为已发布且发布时间已到的文章才会进入发布快照。保存草稿不会影响线上博客。" style={{ marginBottom: 20 }} />
     <Card>
       <Form form={form} layout="vertical" initialValues={post ?? { translationKey: '', status: 'DRAFT', categoryId: null, tagIds: [], publishedAt: null, translations: [emptyTranslation] }}
@@ -54,18 +114,25 @@ function EditorForm({ post }: { post?: PostRecord }) {
           <Input maxLength={120} placeholder="my-first-post" />
         </Form.Item>
         <Form.Item name="categoryId" label="文章分类">
-          <TaxonomySelect kind="categories" selected={post?.category ? [post.category] : []} />
+          <TaxonomySelect kind="categories" selected={currentPost?.category ? [currentPost.category] : []} />
         </Form.Item>
         <Form.Item name="tagIds" label="文章标签（最多 50 个）">
-          <TaxonomySelect kind="tags" multiple selected={post?.tags ?? []} />
+          <TaxonomySelect kind="tags" multiple selected={currentPost?.tags ?? []} />
         </Form.Item>
         <Form.Item name="status" label="状态" rules={[{ required: true }]}>
-          <Select options={[{ value: 'DRAFT', label: '草稿' }, { value: 'PUBLISHED', label: '已发布（数据库）' }, { value: 'ARCHIVED', label: '归档' }]} />
+          <Select options={[{ value: 'DRAFT', label: '草稿' }, { value: 'PUBLISHED', label: '已发布（数据库）' }, { value: 'ARCHIVED', label: '归档' }]}
+            onChange={(nextStatus) => {
+              if (nextStatus === 'PUBLISHED' && !form.getFieldValue('publishedAt')) {
+                form.setFieldValue('publishedAt', new Date().toISOString());
+              }
+            }} />
         </Form.Item>
-        <Form.Item name="publishedAt" label="发布时间（含时区的 ISO 格式；已发布必填）">
-          <Input placeholder="2026-10-14T12:00:00+08:00" />
+        <Form.Item name="publishedAt" label="发布时间（已发布必填）"
+          getValueProps={(value: string | null) => ({ value: value ? dayjs(value) : null })}
+          normalize={(value: Dayjs | null) => (value && value.isValid() ? value.toISOString() : null)}>
+          <DatePicker showTime format="YYYY-MM-DD HH:mm:ss" allowClear placeholder="选择发布日期与时间" style={{ width: '100%', maxWidth: 280 }} />
         </Form.Item>
-        <Button style={{ marginBottom: 20 }} onClick={() => { form.setFieldValue('publishedAt', new Date().toISOString()); setDirty(true); }}>使用当前时间</Button>
+        <Button style={{ marginBottom: 20 }} onClick={() => { form.setFieldValue('publishedAt', new Date().toISOString()); setDirty(true); }}>设为当前时间</Button>
         <Form.List name="translations">
           {(fields, { add, remove }) => <Space orientation="vertical" className="full-width" size="large">
             {fields.map((field) => <Card key={field.key} title={`语言版本 ${field.name + 1}`} extra={fields.length > 1 ? <Button danger onClick={() => { remove(field.name); setDirty(true); }}>移除版本</Button> : null}>
@@ -94,7 +161,8 @@ function EditorForm({ post }: { post?: PostRecord }) {
           </Space>}
         </Form.List>
         <Space className="editor-actions" wrap style={{ marginTop: 24 }}>
-          <Button type="primary" htmlType="submit" loading={mutation.isPending}>保存文章</Button>
+          <Button type="primary" loading={mutation.isPending} onClick={() => { saveModeRef.current = 'stay'; form.submit(); }}>保存 (Ctrl+S)</Button>
+          <Button loading={mutation.isPending} onClick={() => { saveModeRef.current = 'exit'; form.submit(); }}>保存并返回</Button>
           <Button onClick={back}>返回列表</Button>
         </Space>
       </Form>

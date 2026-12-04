@@ -115,10 +115,15 @@ export const publishQuerySchema = taxonomyListQuerySchema;
 export const publishInputSchema = z.object({
   remark: z.string().trim().max(500, '发布备注不能超过 500 字').default(''),
 }).strict();
+export const publishRollbackSchema = z.object({
+  releaseId: z.string().trim().min(1).max(128).regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$/, '版本标识格式无效'),
+  remark: z.string().trim().max(500, '发布备注不能超过 500 字').default(''),
+}).strict();
+export type PublishRollbackInput = z.infer<typeof publishRollbackSchema>;
 export type PublishJobRecord = {
   id: string; status: 'QUEUED' | 'RUNNING' | 'SUCCEEDED' | 'FAILED'; log: string; remark: string;
   startedAt: string | null; finishedAt: string | null; createdAt: string;
-  releaseId: string | null; postCount: number; momentCount: number;
+  releaseId: string | null; releaseAvailable?: boolean; postCount: number; momentCount: number;
 };
 export type PublishingOverview = {
   activeJob: PublishJobRecord | null; currentRelease: string | null;

@@ -8,10 +8,16 @@ import { getEntryLocale, getLocale, languages, localePath, stripLocale, ui } fro
 const locale = getLocale(Astro.url.pathname);
 const t = ui[locale];
 const pathname = stripLocale(Astro.url.pathname);
-const postSlug = pathname.match(/^\/blog\/(.+?)\/?$/)?.[1];
-const availableLocales = postSlug
-	? new Set((await getCollection('blog', (post) => post.data.translationKey === decodeURIComponent(postSlug))).map(getEntryLocale))
-	: new Set(Object.keys(languages));
+const categorySlug = pathname.match(/^\/blog\/category\/([^/]+)\/?$/)?.[1];
+const tagSlug = pathname.match(/^\/blog\/tag\/([^/]+)\/?$/)?.[1];
+const postSlug = !categorySlug && !tagSlug ? pathname.match(/^\/blog\/([^/]+)\/?$/)?.[1] : undefined;
+const availableLocales = categorySlug
+	? new Set((await getCollection('blog', (post) => post.data.category?.slug === decodeURIComponent(categorySlug))).map(getEntryLocale))
+	: tagSlug
+		? new Set((await getCollection('blog', (post) => post.data.tags?.some((tag) => tag.slug === decodeURIComponent(tagSlug)) ?? false)).map(getEntryLocale))
+		: postSlug
+			? new Set((await getCollection('blog', (post) => post.data.translationKey === decodeURIComponent(postSlug))).map(getEntryLocale))
+			: new Set(Object.keys(languages));
 ---
 
 <header class="swiss-header">

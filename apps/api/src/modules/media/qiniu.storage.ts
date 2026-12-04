@@ -7,21 +7,31 @@ const base64url = (value: Buffer | string) => Buffer.from(value).toString('base6
 export const QINIU_PREFIX = 'blog/';
 export const QINIU_BUCKET = 'ai-dramas';
 export const QINIU_DOMAIN = 'https://cdn.kvxin.top';
+export const QINIU_REGION = 'z2';
 
 @Injectable()
 export class QiniuStorage {
   private readonly proxy?: ProxyAgent;
+  readonly bucket: string;
+  readonly region: string;
+  readonly domain: string;
+  readonly prefix: string;
+
   constructor(private readonly config: ConfigService) {
+    this.bucket = config.get<string>('QI_NIU_BUCKET') ?? QINIU_BUCKET;
+    this.region = config.get<string>('QI_NIU_REGION') ?? QINIU_REGION;
+    this.domain = (config.get<string>('QI_NIU_DOMAIN') ?? QINIU_DOMAIN).replace(/\/+$/, '');
+    this.prefix = config.get<string>('QI_NIU_PREFIX') ?? QINIU_PREFIX;
     const proxy = config.get<string>('QI_NIU_PROXY');
     if (proxy) this.proxy = new ProxyAgent(proxy);
   }
   configured() { return !!this.config.get<string>('QI_NIU_AK') && !!this.config.get<string>('QI_NIU_SK'); }
   url(key: string) {
     this.validateKey(key);
-    return `${QINIU_DOMAIN}/${key.split('/').map(encodeURIComponent).join('/')}`;
+    return `${this.domain}/${key.split('/').map(encodeURIComponent).join('/')}`;
   }
   private validateKey(key: string) {
-    if (!key.startsWith(QINIU_PREFIX) || key.includes('..') || !/^[a-zA-Z0-9/_\-.]+$/.test(key)) {
+    if (!key.startsWith(this.prefix) || key.includes('..') || !/^[a-zA-Z0-9/_\-.]+$/.test(key)) {
       throw new Error('Invalid blog storage key');
     }
   }
@@ -29,12 +39,15 @@ export class QiniuStorage {
     if (!this.configured()) throw new ServiceUnavailableException('七牛云 AK/SK 尚未配置');
     this.validateKey(key);
     const policy = base64url(JSON.stringify({
-      scope: `${QINIU_BUCKET}:${key}`, deadline: Math.floor(Date.now() / 1000) + 600,
+      scope: `${this.bucket}:${key}`, deadline: Math.floor(Date.now() / 1000) + 600,
       insertOnly: 1, fsizeLimit: size,
       mimeLimit: mime === 'image/x-icon' ? 'image/x-icon;image/vnd.microsoft.icon' : mime,
     }));
     const signature = base64url(createHmac('sha1', this.config.getOrThrow<string>('QI_NIU_SK')).update(policy).digest());
     return `${this.config.getOrThrow<string>('QI_NIU_AK')}:${signature}:${policy}`;
+  }
+  private uploadEndpoint() {
+    return this.region === 'z0' ? 'https://upload.qiniup.com' : `https://up-${this.region}.qiniup.com`;
   }
   async upload(key: string, bytes: Buffer, mime: string) {
     const form = new FormData();
@@ -42,7 +55,7 @@ export class QiniuStorage {
     form.set('key', key);
     form.set('file', new Blob([new Uint8Array(bytes)], { type: mime }), key.split('/').at(-1)!);
     try {
-      const response = await fetch('https://up-z2.qiniup.com', {
+      const response = await fetch(this.uploadEndpoint(), {
         method: 'POST', body: form, signal: AbortSignal.timeout(60_000), dispatcher: this.proxy,
       });
       const body = await response.json() as { key?: string; error?: string };

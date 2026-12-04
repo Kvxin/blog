@@ -11,14 +11,19 @@ const schema = z.object({
   SESSION_SECURE: z.enum(['true', 'false']).default('true').transform((value) => value === 'true'),
   QI_NIU_AK: z.string().min(1).optional(),
   QI_NIU_SK: z.string().min(1).optional(),
-  QI_NIU_BUCKET: z.literal('ai-dramas').default('ai-dramas'),
-  QI_NIU_REGION: z.literal('z2').default('z2'),
-  QI_NIU_DOMAIN: z.literal('https://cdn.kvxin.top').default('https://cdn.kvxin.top'),
-  QI_NIU_PREFIX: z.literal('blog/').default('blog/'),
+  QI_NIU_BUCKET: z.string().min(1).max(63).regex(/^[a-z0-9-]+$/).default('ai-dramas'),
+  QI_NIU_REGION: z.string().min(1).max(32).regex(/^[a-z0-9-]+$/).default('z2'),
+  QI_NIU_DOMAIN: z.url().refine((value) => value.startsWith('https://'), {
+    message: 'QI_NIU_DOMAIN must use HTTPS',
+  }).default('https://cdn.kvxin.top'),
+  QI_NIU_PREFIX: z.string().min(2).max(100).regex(/^[a-zA-Z0-9_-]+\/$/, {
+    message: 'QI_NIU_PREFIX must end with /',
+  }).default('blog/'),
   QI_NIU_PROXY: z.url().optional(),
   PUBLISH_ROOT: z.string().default('/www/blog-data'),
-  BLOG_SITE_URL: z.url().default('http://1.117.61.219:4321'),
-  BLOG_BASE_PATH: z.enum(['/', '/blog']).default('/blog'),
+  PUBLISH_KEEP_RELEASES: z.coerce.number().int().min(2).max(100).default(10),
+  BLOG_SITE_URL: z.url().default('https://kvxin.top'),
+  BLOG_BASE_PATH: z.string().regex(/^\/(?:[a-zA-Z0-9_-]+)?$/).default('/'),
   AI_ENCRYPTION_KEY: z.string().regex(/^[a-f0-9]{64}$/).optional(),
 });
 

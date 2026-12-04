@@ -3,16 +3,14 @@
 // all pages through the use of the <BaseHead /> component.
 import '../styles/global.css';
 import '@fontsource/inter/400.css';
-import '@fontsource/inter/500.css';
 import '@fontsource/inter/600.css';
-import '@fontsource/inter/700.css';
 import '@fontsource/inter/800.css';
 import '@fontsource/inter/900.css';
 import { ClientRouter } from 'astro:transitions';
 import type { ImageMetadata } from 'astro';
 import FallbackImage from '../assets/blog-placeholder-1.jpg';
 import { SITE_TITLE } from '../consts';
-import { sitePath } from '../i18n/ui';
+import { getLocale, rssPath, sitePath } from '../i18n/ui';
 import { projectImage } from '../lib/project-images';
 import ThemeInit from './ThemeInit.astro';
 
@@ -22,6 +20,7 @@ interface Props {
 	image?: ImageMetadata;
 }
 
+const locale = getLocale(Astro.url.pathname);
 const canonicalURL = new URL(Astro.url.pathname, Astro.site);
 
 const { title, description, image = FallbackImage } = Astro.props;
@@ -40,7 +39,7 @@ const socialImage = image === FallbackImage
 	rel="alternate"
 	type="application/rss+xml"
 	title={SITE_TITLE}
-	href={new URL(sitePath('/rss.xml'), Astro.site)}
+	href={new URL(rssPath(locale), Astro.site)}
 />
 
 <!-- Astro ClientRouter for instant seamless navigation -->

@@ -1,0 +1,372 @@
+---
+import { Image } from 'astro:assets';
+import type { CollectionEntry } from 'astro:content';
+import BaseHead from '../BaseHead.astro';
+import Footer from '../Footer.astro';
+import FormattedDate from '../FormattedDate.astro';
+import Header from '../Header.astro';
+import { SITE_TITLE } from '../../consts';
+import { collectTaxonomy, getLocale, localePath, ui } from '../../i18n/ui';
+
+interface Props {
+	kind: 'category' | 'tag';
+	term: { name: string; slug: string };
+	posts: CollectionEntry<'blog'>[];
+	allLocalePosts: CollectionEntry<'blog'>[];
+}
+
+const { kind, term, posts, allLocalePosts } = Astro.props;
+const locale = getLocale(Astro.url.pathname);
+const t = ui[locale];
+const isChinese = locale === 'zh-cn';
+const { categories, tags } = collectTaxonomy(allLocalePosts);
+const displayTitle = kind === 'tag' ? `#${term.name}` : term.name;
+const badgeLabel = kind === 'category' ? (isChinese ? '分类' : 'CATEGORY') : (isChinese ? '标签' : 'TAG');
+const pageDescription = isChinese
+	? `${badgeLabel}「${displayTitle}」下的全部文章（共 ${posts.length} 篇）`
+	: `${posts.length} articles filed under ${kind} ${displayTitle}`;
+---
+
+<!doctype html>
+<html lang={locale}>
+	<head>
+		<BaseHead title={`${displayTitle} — ${t.blog} — ${SITE_TITLE}`} description={pageDescription} />
+	</head>
+	<body>
+		<Header />
+		<main>
+			<div class="archive-header">
+				<div class="header-meta">
+					<span class="meta-badge">{badgeLabel}</span>
+					<span class="count-badge">{posts.length} {isChinese ? '篇文章' : 'POSTS'}</span>
+				</div>
+				<h1 class="archive-title">{displayTitle}</h1>
+				<p class="archive-desc">{pageDescription}</p>
+
+				<nav class="taxonomy-bar" aria-label={isChinese ? '分类与标签筛选' : 'Filter by category or tag'}>
+					<a href={localePath('/blog', locale)} class="tax-pill tax-back">
+						&larr; {t.allArticles}
+					</a>
+					{categories.map((cat) => (
+						<a
+							href={localePath(`/blog/category/${cat.slug}`, locale)}
+							class:list={['tax-pill', 'tax-category', { active: kind === 'category' && cat.slug === term.slug }]}
+							aria-current={kind === 'category' && cat.slug === term.slug ? 'page' : undefined}
+						>
+							{cat.name} <span class="tax-count">{cat.count}</span>
+						</a>
+					))}
+					{tags.map((tag) => (
+						<a
+							href={localePath(`/blog/tag/${tag.slug}`, locale)}
+							class:list={['tax-pill', 'tax-tag', { active: kind === 'tag' && tag.slug === term.slug }]}
+							aria-current={kind === 'tag' && tag.slug === term.slug ? 'page' : undefined}
+						>
+							#{tag.name} <span class="tax-count">{tag.count}</span>
+						</a>
+					))}
+				</nav>
+			</div>
+
+			<section class="posts-grid-section">
+				<div class="grid-section-bar">
+					<span>{isChinese ? '文章列表' : 'ARTICLES'}</span>
+					<span>01 — {String(posts.length).padStart(2, '0')}</span>
+				</div>
+				<div class="swiss-posts-grid">
+					{posts.map((post, idx) => (
+						<article class="post-card">
+							<div class="card-top">
+								<span class="card-id">ENTRY {String(idx + 1).padStart(2, '0')}</span>
+								<span class="card-date"><FormattedDate date={post.data.pubDate} /></span>
+							</div>
+							{post.data.heroImage && (
+								<div class="card-img-container">
+									<a href={localePath(`/blog/${post.data.translationKey}`, locale)}>
+										{typeof post.data.heroImage === 'string'
+											? <img width={600} height={340} src={post.data.heroImage} alt="" class="thumb-img" loading="lazy" />
+											: <Image width={600} height={340} src={post.data.heroImage} alt="" class="thumb-img" />}
+									</a>
+								</div>
+							)}
+							<div class="card-inner">
+								{(post.data.category || post.data.tags?.length) && (
+									<div class="card-taxonomy">
+										{post.data.category && (
+											<a href={localePath(`/blog/category/${post.data.category.slug}`, locale)} class="card-cat">
+												{post.data.category.name}
+											</a>
+										)}
+										{post.data.tags?.map((tag) => (
+											<a href={localePath(`/blog/tag/${tag.slug}`, locale)} class="card-tag">
+												#{tag.name}
+											</a>
+										))}
+									</div>
+								)}
+								<h2 class="card-heading">
+									<a href={localePath(`/blog/${post.data.translationKey}`, locale)}>
+										{post.data.title}
+									</a>
+								</h2>
+								<p class="card-text">{post.data.description}</p>
+								<a href={localePath(`/blog/${post.data.translationKey}`, locale)} class="card-action-btn">
+									<span>{t.readMore}</span>
+									<span>&rarr;</span>
+								</a>
+							</div>
+						</article>
+					))}
+				</div>
+			</section>
+		</main>
+		<Footer />
+	</body>
+</html>
+
+<style>
+	.archive-header {
+		border-bottom: 3px solid var(--swiss-black);
+		padding-bottom: 28px;
+		margin-bottom: 40px;
+	}
+
+	.header-meta {
+		display: flex;
+		align-items: center;
+		gap: 16px;
+		margin-bottom: 12px;
+	}
+
+	.meta-badge {
+		font-size: 13px;
+		font-weight: 900;
+		letter-spacing: 0.08em;
+		background: var(--swiss-black);
+		color: var(--swiss-inverse);
+		padding: 3px 8px;
+		text-transform: uppercase;
+	}
+
+	.count-badge {
+		font-size: 12px;
+		font-weight: 800;
+		letter-spacing: 0.06em;
+		color: var(--swiss-gray);
+		text-transform: uppercase;
+	}
+
+	.archive-title {
+		font-size: clamp(32px, 5.5vw, 56px);
+		font-weight: 900;
+		letter-spacing: -0.04em;
+		line-height: 1;
+		margin-bottom: 14px;
+		word-break: break-word;
+	}
+
+	.archive-desc {
+		font-size: 15px;
+		max-width: 720px;
+		line-height: 1.55;
+		color: var(--swiss-secondary);
+		margin-bottom: 20px;
+	}
+
+	.taxonomy-bar {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+		align-items: center;
+	}
+
+	.tax-pill {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		padding: 4px 10px;
+		font-size: 12px;
+		font-weight: 700;
+		text-decoration: none;
+		border: 1px solid var(--swiss-black);
+		background: var(--swiss-bg);
+		color: var(--swiss-black);
+		transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+	}
+
+	.tax-pill:hover {
+		border-color: var(--swiss-red);
+		color: var(--swiss-red);
+	}
+
+	.tax-pill.active {
+		background: var(--swiss-black);
+		color: var(--swiss-inverse);
+		border-color: var(--swiss-black);
+	}
+
+	.tax-pill.active:hover {
+		background: var(--swiss-red);
+		border-color: var(--swiss-red);
+		color: var(--swiss-inverse);
+	}
+
+	.tax-count {
+		font-size: 11px;
+		opacity: 0.72;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.grid-section-bar {
+		display: flex;
+		justify-content: space-between;
+		font-size: 13px;
+		font-weight: 900;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		border-bottom: 2px solid var(--swiss-black);
+		padding-bottom: 10px;
+		margin-bottom: 32px;
+	}
+
+	.swiss-posts-grid {
+		display: grid;
+		grid-template-columns: repeat(2, 1fr);
+		gap: 32px;
+	}
+
+	@media (max-width: 768px) {
+		.swiss-posts-grid {
+			grid-template-columns: 1fr;
+			gap: 24px;
+		}
+	}
+
+	.post-card {
+		border: 1.5px solid var(--swiss-black);
+		background: var(--swiss-bg);
+		display: flex;
+		flex-direction: column;
+	}
+
+	.card-top {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		padding: 10px 16px;
+		background: var(--swiss-light-gray);
+		border-bottom: 1px solid var(--swiss-black);
+		font-size: 11px;
+		font-weight: 900;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+	}
+
+	.card-date {
+		color: var(--swiss-red);
+	}
+
+	.card-img-container {
+		border-bottom: 1px solid var(--swiss-black);
+		overflow: hidden;
+	}
+
+	.thumb-img {
+		width: 100%;
+		height: 200px;
+		object-fit: cover;
+		transition: transform 0.25s ease;
+	}
+
+	.post-card:hover .thumb-img {
+		transform: scale(1.03);
+	}
+
+	.card-inner {
+		padding: 20px;
+		display: flex;
+		flex-direction: column;
+		flex-grow: 1;
+	}
+
+	.card-taxonomy {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+		margin-bottom: 10px;
+	}
+
+	.card-cat {
+		font-size: 11px;
+		font-weight: 800;
+		text-transform: uppercase;
+		letter-spacing: 0.05em;
+		padding: 2px 7px;
+		background: var(--swiss-black);
+		color: var(--swiss-inverse);
+		text-decoration: none;
+	}
+
+	.card-cat:hover {
+		background: var(--swiss-red);
+		color: var(--swiss-inverse);
+	}
+
+	.card-tag {
+		font-size: 11px;
+		font-weight: 700;
+		padding: 1px 6px;
+		border: 1px solid var(--swiss-border-light);
+		color: var(--swiss-secondary);
+		text-decoration: none;
+	}
+
+	.card-tag:hover {
+		border-color: var(--swiss-red);
+		color: var(--swiss-red);
+	}
+
+	.card-heading {
+		font-size: 20px;
+		font-weight: 800;
+		letter-spacing: -0.02em;
+		line-height: 1.25;
+		margin-bottom: 10px;
+	}
+
+	.card-heading a {
+		text-decoration: none;
+		color: var(--swiss-black);
+	}
+
+	.card-heading a:hover {
+		color: var(--swiss-red);
+	}
+
+	.card-text {
+		font-size: 13.5px;
+		color: var(--swiss-secondary);
+		line-height: 1.55;
+		margin-bottom: 20px;
+		flex-grow: 1;
+	}
+
+	.card-action-btn {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		padding-top: 12px;
+		border-top: 1px solid var(--swiss-border-light);
+		font-size: 12px;
+		font-weight: 800;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		text-decoration: none;
+		color: var(--swiss-black);
+		margin-top: auto;
+	}
+
+	.post-card:hover .card-action-btn {
+		color: var(--swiss-red);
+	}
+</style>

@@ -1,0 +1,54 @@
+---
+import { type CollectionEntry, getCollection } from 'astro:content';
+import TaxonomyArchive from '../../../../components/pages/TaxonomyArchive.astro';
+import { defaultLocale, getEntryLocale, locales } from '../../../../i18n/ui';
+
+export async function getStaticPaths() {
+	const posts = (await getCollection('blog', (post) => getEntryLocale(post) !== defaultLocale)).sort(
+		(a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf(),
+	);
+	const byLocale = new Map<string, CollectionEntry<'blog'>[]>();
+	for (const locale of locales) {
+		if (locale !== defaultLocale) byLocale.set(locale, []);
+	}
+	for (const post of posts) {
+		const locale = getEntryLocale(post);
+		const bucket = byLocale.get(locale) ?? [];
+		bucket.push(post);
+		byLocale.set(locale, bucket);
+	}
+
+	const paths: {
+		params: { locale: string; slug: string };
+		props: { term: { name: string; slug: string }; posts: CollectionEntry<'blog'>[]; allLocalePosts: CollectionEntry<'blog'>[] };
+	}[] = [];
+
+	for (const [locale, localePosts] of byLocale.entries()) {
+		const groups = new Map<string, { term: { name: string; slug: string }; posts: CollectionEntry<'blog'>[] }>();
+		for (const post of localePosts) {
+			const category = post.data.category;
+			if (!category) continue;
+			const existing = groups.get(category.slug);
+			if (existing) existing.posts.push(post);
+			else groups.set(category.slug, { term: category, posts: [post] });
+		}
+		for (const [slug, group] of groups.entries()) {
+			paths.push({
+				params: { locale, slug },
+				props: { term: group.term, posts: group.posts, allLocalePosts: localePosts },
+			});
+		}
+	}
+	return paths;
+}
+
+type Props = {
+	term: { name: string; slug: string };
+	posts: CollectionEntry<'blog'>[];
+	allLocalePosts: CollectionEntry<'blog'>[];
+};
+
+const { term, posts, allLocalePosts } = Astro.props;
+---
+
+<TaxonomyArchive kind="category" term={term} posts={posts} allLocalePosts={allLocalePosts} />

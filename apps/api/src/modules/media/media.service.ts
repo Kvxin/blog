@@ -3,7 +3,7 @@ import { Injectable, HttpException, NotFoundException, Logger, ServiceUnavailabl
 import { mediaListQuerySchema, mediaAltSchema } from '@blog/contracts';
 import { PrismaService } from '../../database/prisma.service';
 import { parse } from '../../common/validation';
-import { QiniuStorage, QINIU_PREFIX, QINIU_BUCKET, QINIU_DOMAIN } from './qiniu.storage';
+import { QiniuStorage } from './qiniu.storage';
 import { inspectImage, MAX_IMAGE_SIZE, IMAGE_MIMES } from './image';
 import { safeFilename } from './filename';
 
@@ -12,13 +12,13 @@ export class MediaService {
   private uploads = 0;
   constructor(private readonly prisma: PrismaService, private readonly storage: QiniuStorage) {}
   config() {
-    return { configured: this.storage.configured(), bucket: QINIU_BUCKET, region: 'z2', domain: QINIU_DOMAIN,
-      prefix: QINIU_PREFIX, maxSize: MAX_IMAGE_SIZE, allowedTypes: IMAGE_MIMES };
+    return { configured: this.storage.configured(), bucket: this.storage.bucket, region: this.storage.region, domain: this.storage.domain,
+      prefix: this.storage.prefix, maxSize: MAX_IMAGE_SIZE, allowedTypes: IMAGE_MIMES };
   }
   async list(query: unknown) {
     const { page, pageSize, search } = parse(mediaListQuerySchema, query);
     // Only show records under this project's prefix, never the rest of the shared bucket.
-    const where = { storageKey: { startsWith: QINIU_PREFIX }, ...(search ? { OR: [
+    const where = { storageKey: { startsWith: this.storage.prefix }, ...(search ? { OR: [
       { originalName: { contains: search, mode: 'insensitive' as const } }, { alt: { contains: search, mode: 'insensitive' as const } },
     ] } : {}) };
     const [items, total] = await this.prisma.$transaction([
@@ -37,8 +37,8 @@ export class MediaService {
       const hash = createHash('sha256').update(bytes).digest('hex');
       const date = new Date().toISOString().slice(0, 7).replace('-', '/');
       const key = importPath
-        ? `${QINIU_PREFIX}project/${createHash('sha256').update(importPath).digest('hex').slice(0, 12)}-${hash}.${extension}`
-        : `${QINIU_PREFIX}images/${date}/${randomUUID()}.${extension}`;
+        ? `${this.storage.prefix}project/${createHash('sha256').update(importPath).digest('hex').slice(0, 12)}-${hash}.${extension}`
+        : `${this.storage.prefix}images/${date}/${randomUUID()}.${extension}`;
       const existing = importPath ? await this.prisma.media.findUnique({ where: { storageKey: key } }) : null;
       if (existing) return { ...existing, url: this.storage.url(key) };
       const url = await this.storage.upload(key, bytes, mime);
@@ -57,7 +57,7 @@ export class MediaService {
   async alt(id: string, body: unknown) {
     const input = parse(mediaAltSchema, body);
     const media = await this.prisma.media.findUnique({ where: { id } });
-    if (!media || !media.storageKey.startsWith(QINIU_PREFIX)) throw new NotFoundException('素材不存在');
+    if (!media || !media.storageKey.startsWith(this.storage.prefix)) throw new NotFoundException('素材不存在');
     const updated = await this.prisma.media.update({ where: { id }, data: input });
     return { ...updated, url: this.storage.url(updated.storageKey) };
   }

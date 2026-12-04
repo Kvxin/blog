@@ -19,9 +19,10 @@
 6. 发布记录保存结果、文章/碎碎念数量、时间和日志。重启后中断任务会标记失败；
    若链接已切换到任务版本，启动时核对并恢复成功状态。
 
-数据库正文使用普通 Markdown 渲染并清理 HTML：不执行 MDX、JS imports、
-script/事件属性或 javascript URL。七牛图片使用 HTTPS URL，不在构建时下载。
-支持多语言路径、文章封面、碎碎念图片、分类标签展示和 RSS/sitemap。
+数据库正文使用普通 Markdown 渲染并清理 HTML：支持 Shiki 代码语法高亮、标题锚点与
+GFM 任务列表，但不执行 MDX、JS imports、script/事件属性或 javascript URL。
+七牛图片使用 HTTPS URL，不在构建时下载。支持多语言路径、文章封面、碎碎念图片、
+分类标签聚合页与分语言 RSS/sitemap。
 
 保存内容不会立即改变线上站点。删除、归档、撤回为草稿后，重新发布才会从
 线上移除。未来时间内容不会自动定时上线；时间到后手动发布。
@@ -34,6 +35,7 @@ script/事件属性或 javascript URL。七牛图片使用 HTTPS URL，不在构
 
 ```text
 PUBLISH_ROOT=/www/blog-data
+PUBLISH_KEEP_RELEASES=10
 BLOG_SITE_URL=http://1.117.61.219:4321
 BLOG_BASE_PATH=/blog
 ```
@@ -57,7 +59,10 @@ API 用户 blog-api 仅获得 builds、releases 和 publish.lock 写权限；源
 依赖不授予写权限。systemd ProtectSystem/ProtectHome 保持启用。
 服务按单实例运行；同一实例同一时间只有一个发布任务，flock 防止与手动
 发布脚本同时切换。超时限制 5 分钟，服务停止会终止整个构建进程组。
-任务完成后清理自己的构建工作目录，日志保存在数据库；旧发布版本保留，不自动删除。
+任务完成后清理自己的构建工作目录，日志保存在数据库；发布目录按
+`PUBLISH_KEEP_RELEASES`（默认保留最近 10 个版本）自动清理旧版本，且始终保护
+`releases/current` 指向的当前版本。仍在磁盘保留的历史版本可在后台“发布管理”
+一键回滚（调用 `POST /api/publishing/rollback` 原子切换软链接并记录审计任务）。
 
 `pnpm deploy:web` 仍是管理员手动发布本地文件的脚本，会使用同一发布锁；
 CMS 站点日常更新使用后台发布管理，避免手动脚本将数据库内容覆盖为本地内容。

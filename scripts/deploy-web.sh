@@ -15,4 +15,14 @@ test -s "$RELEASE/index.html"
 chmod -R a+rX "$RELEASE"
 ln -s "$RELEASE" "$RELEASES/.current-$$"
 mv -Tf "$RELEASES/.current-$$" "$RELEASES/current"
+KEEP="${PUBLISH_KEEP_RELEASES:-10}"
+CURRENT_REAL="$(readlink -f "$RELEASES/current" || true)"
+mapfile -t ALL_RELEASES < <(find "$RELEASES" -mindepth 1 -maxdepth 1 -type d ! -name '.*' -printf '%T@ %p\n' | sort -rn | awk '{print $2}')
+if [ "${#ALL_RELEASES[@]}" -gt "$KEEP" ]; then
+  for old in "${ALL_RELEASES[@]:$KEEP}"; do
+    if [ "$old" != "$CURRENT_REAL" ]; then
+      rm -rf "$old"
+    fi
+  done
+fi
 echo "Published web release: $RELEASE"

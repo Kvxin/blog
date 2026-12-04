@@ -94,6 +94,56 @@ const { category, tags } = Astro.props;
 				color: var(--swiss-text);
 			}
 
+			.article-prose :global(h1),
+			.article-prose :global(h2),
+			.article-prose :global(h3),
+			.article-prose :global(h4),
+			.article-prose :global(h5),
+			.article-prose :global(h6) {
+				scroll-margin-top: 96px;
+			}
+
+			.article-taxonomy {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 8px;
+				margin: 0 0 16px;
+			}
+
+			.taxonomy-category {
+				display: inline-flex;
+				align-items: center;
+				background: var(--swiss-black);
+				color: var(--swiss-inverse);
+				padding: 3px 10px;
+				font-size: 12px;
+				font-weight: 800;
+				letter-spacing: 0.06em;
+				text-transform: uppercase;
+				text-decoration: none;
+			}
+
+			.taxonomy-category:hover {
+				background: var(--swiss-red);
+				color: var(--swiss-inverse);
+			}
+
+			.taxonomy-tag {
+				display: inline-flex;
+				align-items: center;
+				border: 1px solid var(--swiss-black);
+				padding: 2px 8px;
+				font-size: 12px;
+				font-weight: 700;
+				color: var(--swiss-black);
+				text-decoration: none;
+			}
+
+			.taxonomy-tag:hover {
+				border-color: var(--swiss-red);
+				color: var(--swiss-red);
+			}
+
 			.article-prose :global(h2) {
 				font-size: 24px;
 				font-weight: 800;
@@ -174,7 +224,20 @@ const { category, tags } = Astro.props;
 					</div>
 
 					<h1 class="article-title">{title}</h1>
-					{(category || tags?.length) && <p class="article-taxonomy">{category && <span>{category.name}</span>}{tags?.map((tag) => <span> #{tag.name}</span>)}</p>}
+					{(category || tags?.length) && (
+						<div class="article-taxonomy">
+							{category && (
+								<a class="taxonomy-category" href={localePath(`/blog/category/${category.slug}`, locale)}>
+									{category.name}
+								</a>
+							)}
+							{tags?.map((tag) => (
+								<a class="taxonomy-tag" href={localePath(`/blog/tag/${tag.slug}`, locale)}>
+									#{tag.name}
+								</a>
+							))}
+						</div>
+					)}
 					{description && <p class="article-lead">{description}</p>}
 				</header>
 

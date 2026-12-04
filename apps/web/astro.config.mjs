@@ -2,8 +2,7 @@
 
 import mdx from '@astrojs/mdx';
 import sitemap from '@astrojs/sitemap';
-import { defineConfig, fontProviders } from 'astro/config';
-import react from '@astrojs/react';
+import { defineConfig } from 'astro/config';
 import tailwindcss from '@tailwindcss/vite';
 import { defaultLocale, locales } from './src/i18n/locales.ts';
 
@@ -20,30 +19,6 @@ export default defineConfig({
 			prefixDefaultLocale: false,
 		},
 	},
-	integrations: [mdx(), sitemap(), react()],
+	integrations: [mdx(), sitemap()],
 	vite: { plugins: [tailwindcss()], ...(process.env.BLOG_CONTENT_SNAPSHOT ? { cacheDir: './.vite-cache' } : {}) },
-	fonts: [
-		{
-			provider: fontProviders.local(),
-			name: 'Atkinson',
-			cssVariable: '--font-atkinson',
-			fallbacks: ['sans-serif'],
-			options: {
-				variants: [
-					{
-						src: ['./src/assets/fonts/atkinson-regular.woff'],
-						weight: 400,
-						style: 'normal',
-						display: 'swap',
-					},
-					{
-						src: ['./src/assets/fonts/atkinson-bold.woff'],
-						weight: 700,
-						style: 'normal',
-						display: 'swap',
-					},
-				],
-			},
-		},
-	],
 });

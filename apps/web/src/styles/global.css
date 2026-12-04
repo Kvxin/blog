@@ -231,6 +231,16 @@ pre > code {
 	border: none;
 	color: inherit;
 	padding: 0;
+	white-space: pre;
+}
+
+li:has(> input[type="checkbox"]) {
+	list-style: none;
+}
+
+input[type="checkbox"] {
+	margin-right: 0.5em;
+	accent-color: var(--swiss-red);
 }
 
 blockquote {

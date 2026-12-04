@@ -6,15 +6,17 @@ import Footer from '../Footer.astro';
 import FormattedDate from '../FormattedDate.astro';
 import Header from '../Header.astro';
 import { SITE_DESCRIPTION, SITE_TITLE } from '../../consts';
-import { getEntryLocale, getLocale, localePath, ui } from '../../i18n/ui';
+import { collectTaxonomy, getEntryLocale, getLocale, localePath, ui } from '../../i18n/ui';
 
 const locale = getLocale(Astro.url.pathname);
 const t = ui[locale];
+const isChinese = locale === 'zh-cn';
 
 const posts = (await getCollection('blog', (post) => getEntryLocale(post) === locale)).sort(
 	(a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf(),
 );
 
+const { categories, tags } = collectTaxonomy(posts);
 const featuredPost = posts[0];
 const otherPosts = posts.slice(1);
 ---
@@ -41,6 +43,23 @@ const otherPosts = posts.slice(1);
 						? '记录与分享技术探索、产品思考与经验总结。'
 						: 'Writing and thoughts on engineering, design, and technology.'}
 				</p>
+				{(categories.length > 0 || tags.length > 0) && (
+					<nav class="taxonomy-bar" aria-label={isChinese ? '分类与标签筛选' : 'Filter by category or tag'}>
+						<a href={localePath('/blog', locale)} class="tax-pill active" aria-current="page">
+							{t.allArticles} <span class="tax-count">{posts.length}</span>
+						</a>
+						{categories.map((cat) => (
+							<a href={localePath(`/blog/category/${cat.slug}`, locale)} class="tax-pill">
+								{cat.name} <span class="tax-count">{cat.count}</span>
+							</a>
+						))}
+						{tags.map((tag) => (
+							<a href={localePath(`/blog/tag/${tag.slug}`, locale)} class="tax-pill">
+								#{tag.name} <span class="tax-count">{tag.count}</span>
+							</a>
+						))}
+					</nav>
+				)}
 			</div>
 
 			<!-- Featured Lead Entry -->
@@ -59,6 +78,20 @@ const otherPosts = posts.slice(1);
 							</div>
 						)}
 						<div class="featured-content">
+							{(featuredPost.data.category || featuredPost.data.tags?.length) && (
+								<div class="card-taxonomy">
+									{featuredPost.data.category && (
+										<a href={localePath(`/blog/category/${featuredPost.data.category.slug}`, locale)} class="card-cat">
+											{featuredPost.data.category.name}
+										</a>
+									)}
+									{featuredPost.data.tags?.map((tag) => (
+										<a href={localePath(`/blog/tag/${tag.slug}`, locale)} class="card-tag">
+											#{tag.name}
+										</a>
+									))}
+								</div>
+							)}
 							<h2 class="featured-title">
 								<a href={localePath(`/blog/${featuredPost.data.translationKey}`, locale)}>
 									{featuredPost.data.title}
@@ -97,6 +130,20 @@ const otherPosts = posts.slice(1);
 									</div>
 								)}
 								<div class="card-inner">
+									{(post.data.category || post.data.tags?.length) && (
+										<div class="card-taxonomy">
+											{post.data.category && (
+												<a href={localePath(`/blog/category/${post.data.category.slug}`, locale)} class="card-cat">
+													{post.data.category.name}
+												</a>
+											)}
+											{post.data.tags?.map((tag) => (
+												<a href={localePath(`/blog/tag/${tag.slug}`, locale)} class="card-tag">
+													#{tag.name}
+												</a>
+											))}
+										</div>
+									)}
 									<h3 class="card-heading">
 										<a href={localePath(`/blog/${post.data.translationKey}`, locale)}>
 											{post.data.title}
@@ -165,6 +212,88 @@ const otherPosts = posts.slice(1);
 		line-height: 1.55;
 		color: var(--swiss-text);
 		margin-bottom: 0;
+	}
+
+	.taxonomy-bar {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+		align-items: center;
+		margin-top: 20px;
+	}
+
+	.tax-pill {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		padding: 4px 10px;
+		font-size: 12px;
+		font-weight: 700;
+		text-decoration: none;
+		border: 1px solid var(--swiss-black);
+		background: var(--swiss-bg);
+		color: var(--swiss-black);
+		transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+	}
+
+	.tax-pill:hover {
+		border-color: var(--swiss-red);
+		color: var(--swiss-red);
+	}
+
+	.tax-pill.active {
+		background: var(--swiss-black);
+		color: var(--swiss-inverse);
+		border-color: var(--swiss-black);
+	}
+
+	.tax-pill.active:hover {
+		background: var(--swiss-red);
+		border-color: var(--swiss-red);
+		color: var(--swiss-inverse);
+	}
+
+	.tax-count {
+		font-size: 11px;
+		opacity: 0.72;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.card-taxonomy {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+		margin-bottom: 10px;
+	}
+
+	.card-cat {
+		font-size: 11px;
+		font-weight: 800;
+		text-transform: uppercase;
+		letter-spacing: 0.05em;
+		padding: 2px 7px;
+		background: var(--swiss-black);
+		color: var(--swiss-inverse);
+		text-decoration: none;
+	}
+
+	.card-cat:hover {
+		background: var(--swiss-red);
+		color: var(--swiss-inverse);
+	}
+
+	.card-tag {
+		font-size: 11px;
+		font-weight: 700;
+		padding: 1px 6px;
+		border: 1px solid var(--swiss-border-light);
+		color: var(--swiss-secondary);
+		text-decoration: none;
+	}
+
+	.card-tag:hover {
+		border-color: var(--swiss-red);
+		color: var(--swiss-red);
 	}
 
 	/* Featured Entry */
