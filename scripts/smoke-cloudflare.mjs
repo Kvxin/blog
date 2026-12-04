@@ -34,7 +34,7 @@ execFileSync(
     'd1',
     'migrations',
     'apply',
-    'blog-db',
+    'blog',
     '--config',
     'apps/web/dist/server/wrangler.json',
     '--local',

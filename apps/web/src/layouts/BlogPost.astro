@@ -222,7 +222,7 @@ const { title, description, pubDate, updatedDate, heroImage, heroImageUrl, categ
 					</div>
 
 					<h1 class="article-title">{title}</h1>
-					{(category || tags?.length) && (
+					{(category || (tags?.length ?? 0) > 0) && (
 						<div class="article-taxonomy">
 							{category && (
 								<a class="taxonomy-category" href={localePath(`/blog/category/${category.slug}`, locale)}>

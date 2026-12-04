@@ -5,7 +5,7 @@
   "packageManager": "pnpm@11.25.0",
   "engines": { "node": ">=22.13.0" },
   "scripts": {
-    "dev": "pnpm build && wrangler dev --config apps/web/dist/server/wrangler.json --port 8788",
+    "dev": "pnpm build && wrangler dev --persist-to .wrangler/state --config apps/web/dist/server/wrangler.json --port 8788",
     "dev:web": "pnpm --filter @blog/contracts build && pnpm --filter @blog/api build && pnpm --filter @blog/web exec astro dev --background --host 127.0.0.1 --port 4322",
     "dev:admin": "pnpm --filter @blog/contracts build && pnpm --filter @blog/admin dev",
     "build": "pnpm --filter @blog/contracts build && pnpm --filter @blog/api build && pnpm --filter @blog/admin build && node scripts/sync-admin-assets.mjs && pnpm --filter @blog/web build",
@@ -15,8 +15,8 @@
     "typecheck": "pnpm --filter @blog/contracts build && pnpm --filter @blog/api build && pnpm --filter @blog/admin typecheck && pnpm --filter @blog/api typecheck && pnpm --filter @blog/web typecheck",
     "test": "pnpm --filter @blog/contracts build && pnpm --filter @blog/contracts test && pnpm --filter @blog/api build && pnpm --filter @blog/api test",
     "test:smoke": "node scripts/smoke-cloudflare.mjs",
-    "db:migrate:local": "wrangler d1 migrations apply blog-db --local",
-    "db:migrate:remote": "wrangler d1 migrations apply blog-db --remote",
+    "db:migrate:local": "wrangler d1 migrations apply blog --local",
+    "db:migrate:remote": "wrangler d1 migrations apply blog --remote",
     "cf:deploy": "pnpm build && wrangler deploy --config apps/web/dist/server/wrangler.json"
   },
   "devDependencies": {
