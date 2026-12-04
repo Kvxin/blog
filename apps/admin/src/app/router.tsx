@@ -3,7 +3,6 @@ import { Result } from 'antd';
 import { AdminLayout } from '../layouts/AdminLayout';
 import { DashboardPage } from '../features/dashboard/DashboardPage';
 import { PostsPage } from '../features/posts/PostsPage';
-import { FeaturePlaceholder } from '../components/FeaturePlaceholder';
 import { LoginPage } from '../features/auth/LoginPage';
 import { RequireAuth } from '../features/auth/AuthProvider';
 import { PostEditor } from '../features/posts/PostEditor';
@@ -13,6 +12,7 @@ import { MediaPage } from '../features/media/MediaPage';
 import { TaxonomyPage } from '../features/taxonomy/TaxonomyPage';
 import { PublishingPage } from '../features/publishing/PublishingPage';
 import { AiPage } from '../features/ai/AiPage';
+import { SettingsPage } from '../features/settings/SettingsPage';
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
@@ -31,7 +31,7 @@ export const router = createBrowserRouter([
       { path: 'media', element: <MediaPage /> },
       { path: 'publishing', element: <PublishingPage /> },
       { path: 'ai', element: <AiPage /> },
-      { path: 'settings', element: <FeaturePlaceholder title="站点设置" description="管理站点标题、简介等配置。" /> },
+      { path: 'settings', element: <SettingsPage /> },
       { path: '*', element: <Result status="404" title="404" subTitle="页面不存在" /> },
     ],
   },

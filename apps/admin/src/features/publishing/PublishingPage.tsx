@@ -53,18 +53,18 @@ export function PublishingPage() {
 
   return <Space orientation="vertical" size="large" className="full-width">
     <Typography.Title level={2}>发布管理</Typography.Title>
-    <Alert type="info" showIcon title="发布数据库中的已发布内容到公网博客"
-      description="只包含状态为已发布且发布时间已到的文章和碎碎念。保存内容后需要点击发布；草稿、归档、未来时间内容不会上线。构建失败保留现有网站，发布成功后从线上移除已删除或撤回的内容。" />
+    <Alert type="info" showIcon title="发布 Cloudflare D1 中的已发布内容到线上边缘节点"
+      description="仅包含状态为已发布且发布时间已到的文章和碎碎念。点击发布后将同步写入 Workers KV 线上快照与 R2 历史版本归档，毫秒级原子生效，并支持随时瞬时回滚。" />
     {overview.isError && <Alert type="error" title={errorMessage(overview.error)} />}
     <Card title="待发布内容" extra={<Button type="primary" loading={publish.isPending} disabled={overview.isPending || overview.isError || !!overview.data?.activeJob || rollback.isPending}
-      onClick={() => { form.resetFields(); setConfirmOpen(true); }}>构建并发布</Button>}>
+      onClick={() => { form.resetFields(); setConfirmOpen(true); }}>生成并发布快照</Button>}>
       <Descriptions column={{ xs: 1, sm: 2 }} items={[
         { key: 'posts', label: '文章', children: overview.data?.posts ?? '—' },
         { key: 'translations', label: '语言版本', children: overview.data?.translations ?? '—' },
         { key: 'moments', label: '碎碎念', children: overview.data?.moments ?? '—' },
         { key: 'current', label: '当前版本', children: overview.data?.currentRelease ?? '—' },
         { key: 'site', label: '线上博客', children: overview.data && <a href={overview.data.siteUrl} target="_blank" rel="noopener noreferrer">查看博客</a> },
-        { key: 'active', label: '当前任务', children: overview.data?.activeJob ? <Button type="link" onClick={() => setSelected(overview.data!.activeJob!.id)}>查看构建进度</Button> : '无运行任务' },
+        { key: 'active', label: '同步方式', children: 'Cloudflare KV 边缘原子切换' },
       ]} />
     </Card>
     <Card title="发布记录" extra={<Button onClick={() => void jobs.refetch()}>刷新记录</Button>}>
@@ -94,10 +94,10 @@ export function PublishingPage() {
           ) },
         ]} />
     </Card>
-    <Modal title="构建并发布最新内容？" open={confirmOpen} onCancel={() => { if (!publish.isPending) setConfirmOpen(false); }}
+    <Modal title="发布最新快照到线上博客？" open={confirmOpen} onCancel={() => { if (!publish.isPending) setConfirmOpen(false); }}
       onOk={() => form.submit()} confirmLoading={publish.isPending} okButtonProps={{ disabled: !!overview.data?.activeJob }}
-      cancelButtonProps={{ disabled: publish.isPending }} closable={!publish.isPending} maskClosable={!publish.isPending} okText="开始发布" cancelText="取消">
-      <Typography.Paragraph>将以数据库内容替换线上博客内容。确认文章状态和发布时间后再发布。</Typography.Paragraph>
+      cancelButtonProps={{ disabled: publish.isPending }} closable={!publish.isPending} maskClosable={!publish.isPending} okText="立即发布" cancelText="取消">
+      <Typography.Paragraph>将以 D1 数据库中已发布且到时的文章与碎碎念构建新快照并写入 Workers KV。</Typography.Paragraph>
       <Form name="publish-confirm" form={form} layout="vertical" initialValues={{ remark: '' }} onFinish={(values) => { if (!publish.isPending) publish.mutate({ remark: (values.remark ?? '').trim() }); }}>
         <Form.Item name="remark" label="发布备注（可选）" rules={[{ max: 500, message: '发布备注不能超过 500 字' }]}>
           <Input.TextArea rows={4} maxLength={500} showCount placeholder="例如：更新 JavaScript 入门文章，修复图片显示" />
@@ -108,7 +108,7 @@ export function PublishingPage() {
       onOk={() => rollbackForm.submit()} confirmLoading={rollback.isPending} okButtonProps={{ disabled: !!overview.data?.activeJob }}
       cancelButtonProps={{ disabled: rollback.isPending }} closable={!rollback.isPending} maskClosable={!rollback.isPending} okText="确认回滚" cancelText="取消">
       <Typography.Paragraph>
-        将立即原子切换公网博客静态目录至版本 <Typography.Text code>{rollbackJob?.releaseId}</Typography.Text>（不会修改数据库草稿或文章内容）。
+        将从 Cloudflare R2 读取归档快照并瞬时切换 Workers KV 至版本 <Typography.Text code>{rollbackJob?.releaseId}</Typography.Text>（不会修改 D1 草稿或文章内容）。
       </Typography.Paragraph>
       <Form name="publish-rollback" form={rollbackForm} layout="vertical" initialValues={{ remark: '' }}
         onFinish={(values) => {

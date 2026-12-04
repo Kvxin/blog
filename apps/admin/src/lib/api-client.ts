@@ -1,4 +1,4 @@
-import { authResponseSchema, healthResponseSchema, type AuthResponse, type HealthResponse, type MediaRecord } from '@blog/contracts';
+import { authConfigSchema, authResponseSchema, healthResponseSchema, type AuthConfig, type AuthResponse, type HealthResponse, type MediaRecord } from '@blog/contracts';
 
 let csrfToken = '';
 export class ApiError extends Error {
@@ -30,6 +30,9 @@ export function errorMessage(error: unknown) {
 export async function getHealth(): Promise<HealthResponse> {
   return healthResponseSchema.parse(await request('/health'));
 }
+export async function getAuthConfig(): Promise<AuthConfig> {
+  return authConfigSchema.parse(await request('/auth/config'));
+}
 export async function getSession(): Promise<AuthResponse | null> {
   try {
     const session = authResponseSchema.parse(await request('/auth/me'));
@@ -40,8 +43,11 @@ export async function getSession(): Promise<AuthResponse | null> {
     throw error;
   }
 }
-export async function login(email: string, password: string) {
-  const session = authResponseSchema.parse(await request('/auth/login', { method: 'POST', body: { email, password } }));
+export async function login(email: string, password: string, turnstileToken?: string) {
+  const session = authResponseSchema.parse(await request('/auth/login', {
+    method: 'POST',
+    body: { email, password, ...(turnstileToken ? { turnstileToken } : {}) },
+  }));
   csrfToken = session.csrfToken;
   return session;
 }

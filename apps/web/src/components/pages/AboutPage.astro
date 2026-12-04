@@ -2,18 +2,20 @@
 import AboutHeroImage from '../../assets/blog-placeholder-about.jpg';
 import Layout from '../../layouts/BlogPost.astro';
 import { getLocale, ui } from '../../i18n/ui';
-import { projectImage } from '../../lib/project-images';
 
 const locale = getLocale(Astro.url.pathname);
 const t = ui[locale];
 ---
 
 <Layout
+	translationKey="about"
 	title={t.aboutTitle}
 	description={locale === 'zh-cn' ? '关于我与 KVXIN BLOG' : 'About me and KVXIN BLOG'}
-	pubDate={new Date('August 08 2021')}
-	heroImage={AboutHeroImage}
-	heroImageUrl={projectImage('apps/web/src/assets/blog-placeholder-about.jpg', AboutHeroImage.src)}
+	pubDate={new Date('2021-08-08T00:00:00.000Z')}
+	updatedDate={new Date('2026-12-01T00:00:00.000Z')}
+	heroImage={AboutHeroImage.src}
+	category={null}
+	tags={[]}
 >
 	<h2>{locale === 'zh-cn' ? '关于我' : 'About Me'}</h2>
 	<p>
@@ -32,7 +34,7 @@ const t = ui[locale];
 	<h2>{locale === 'zh-cn' ? '网站构建' : 'Colophon'}</h2>
 	<p>
 		{locale === 'zh-cn'
-			? '本站基于 Astro 构建，采用极简无衬线排版，追求极速的加载性能与纯粹的阅读体验。'
-			: 'Built with Astro, focused on high performance and clean, distraction-free reading.'}
+			? '本站基于 Astro + Cloudflare Workers（D1 / KV / R2 / Workers AI）无服务器全栈驱动，采用极简无衬线排版，追求全球边缘极速加载与纯粹阅读体验。'
+			: 'Powered end-to-end by Astro SSR on Cloudflare Workers (D1, KV, R2, and Workers AI) for fast global edge delivery and clean reading.'}
 	</p>
 </Layout>

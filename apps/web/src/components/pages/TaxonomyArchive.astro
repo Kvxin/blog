@@ -1,24 +1,24 @@
 ---
-import { Image } from 'astro:assets';
-import type { CollectionEntry } from 'astro:content';
+import { DEFAULT_SITE_SETTINGS } from '@blog/contracts';
 import BaseHead from '../BaseHead.astro';
 import Footer from '../Footer.astro';
 import FormattedDate from '../FormattedDate.astro';
 import Header from '../Header.astro';
-import { SITE_TITLE } from '../../consts';
 import { collectTaxonomy, getLocale, localePath, ui } from '../../i18n/ui';
+import type { EdgePost } from '../../lib/edge-content';
 
 interface Props {
 	kind: 'category' | 'tag';
 	term: { name: string; slug: string };
-	posts: CollectionEntry<'blog'>[];
-	allLocalePosts: CollectionEntry<'blog'>[];
+	posts: EdgePost[];
+	allLocalePosts: EdgePost[];
 }
 
 const { kind, term, posts, allLocalePosts } = Astro.props;
 const locale = getLocale(Astro.url.pathname);
 const t = ui[locale];
 const isChinese = locale === 'zh-cn';
+const settings = Astro.locals.snapshot?.settings ?? DEFAULT_SITE_SETTINGS;
 const { categories, tags } = collectTaxonomy(allLocalePosts);
 const displayTitle = kind === 'tag' ? `#${term.name}` : term.name;
 const badgeLabel = kind === 'category' ? (isChinese ? '分类' : 'CATEGORY') : (isChinese ? '标签' : 'TAG');
@@ -30,7 +30,7 @@ const pageDescription = isChinese
 <!doctype html>
 <html lang={locale}>
 	<head>
-		<BaseHead title={`${displayTitle} — ${t.blog} — ${SITE_TITLE}`} description={pageDescription} />
+		<BaseHead title={`${displayTitle} — ${t.blog} — ${settings.siteTitle}`} description={pageDescription} />
 	</head>
 	<body>
 		<Header />
@@ -83,9 +83,7 @@ const pageDescription = isChinese
 							{post.data.heroImage && (
 								<div class="card-img-container">
 									<a href={localePath(`/blog/${post.data.translationKey}`, locale)}>
-										{typeof post.data.heroImage === 'string'
-											? <img width={600} height={340} src={post.data.heroImage} alt="" class="thumb-img" loading="lazy" />
-											: <Image width={600} height={340} src={post.data.heroImage} alt="" class="thumb-img" />}
+										<img width={600} height={340} src={post.data.heroImage} alt="" class="thumb-img" loading="lazy" />
 									</a>
 								</div>
 							)}

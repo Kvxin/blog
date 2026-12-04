@@ -1,10 +1,13 @@
 ---
-import { SITE_TITLE } from '../consts';
+import { DEFAULT_SITE_SETTINGS } from '@blog/contracts';
 import { getLocale, localePath, rssPath, ui } from '../i18n/ui';
 
 const locale = getLocale(Astro.url.pathname);
 const t = ui[locale];
 const today = new Date();
+const settings = Astro.locals.snapshot?.settings ?? DEFAULT_SITE_SETTINGS;
+const siteOrigin = Astro.site ?? new URL(Astro.url.origin);
+const brandDesc = locale === 'zh-cn' ? settings.siteDescriptionZh : settings.siteDescriptionEn;
 ---
 
 <footer class="swiss-footer">
@@ -13,13 +16,9 @@ const today = new Date();
 			<!-- Col 1: Identity & Description -->
 			<div class="footer-col col-brand">
 				<div class="brand-line">
-					<span class="brand-title">{SITE_TITLE}</span>
+					<span class="brand-title">{settings.siteTitle}</span>
 				</div>
-				<p class="brand-desc">
-					{locale === 'zh-cn' 
-						? '记录技术探索、产品思考与生活片段的个人博客。' 
-						: 'A personal space for engineering notes, design thoughts, and life moments.'}
-				</p>
+				<p class="brand-desc">{brandDesc}</p>
 			</div>
 
 			<!-- Col 2: Navigation Map -->
@@ -32,7 +31,7 @@ const today = new Date();
 					<li><a href={localePath('/blog', locale)}>{t.blog}</a></li>
 					<li><a href={localePath('/moments', locale)}>{t.momentsTitle}</a></li>
 					<li><a href={localePath('/about', locale)}>{t.about}</a></li>
-					<li><a href={new URL(rssPath(locale), Astro.site).toString()} target="_blank">{t.rss}</a></li>
+					<li><a href={new URL(rssPath(locale), siteOrigin).toString()} target="_blank">{t.rss}</a></li>
 				</ul>
 			</div>
 
@@ -42,8 +41,8 @@ const today = new Date();
 					<span>{locale === 'zh-cn' ? '链接' : 'NETWORK'}</span>
 				</div>
 				<ul class="col-links">
-					<li><a href="https://github.com/Kvxin" target="_blank" rel="noopener noreferrer">Kvxin (Kvxin)</a></li>
-					<li><a href="https://space.bilibili.com/36729870" target="_blank" rel="noopener noreferrer">bilibili</a></li>
+					{settings.githubUrl && <li><a href={settings.githubUrl} target="_blank" rel="noopener noreferrer">GitHub</a></li>}
+					{settings.bilibiliUrl && <li><a href={settings.bilibiliUrl} target="_blank" rel="noopener noreferrer">bilibili</a></li>}
 				</ul>
 			</div>
 		</div>
@@ -51,7 +50,7 @@ const today = new Date();
 		<!-- Bottom Legal Bar -->
 		<div class="footer-bottom">
 			<div class="copyright">
-				&copy; {today.getFullYear()} {SITE_TITLE}. {t.footer}
+				&copy; {today.getFullYear()} {settings.siteTitle}. {t.footer}
 			</div>
 		</div>
 	</div>

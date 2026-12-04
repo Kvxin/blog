@@ -1,25 +1,25 @@
 ---
+import { DEFAULT_SITE_SETTINGS } from '@blog/contracts';
 import MomentGallery from '../MomentGallery.astro';
-import { getCollection, render } from 'astro:content';
 import Header from '../Header.astro';
 import Footer from '../Footer.astro';
 import BaseHead from '../BaseHead.astro';
-import { getEntryLocale, getLocale, ui } from '../../i18n/ui';
-import { SITE_TITLE } from '../../consts';
+import { getLocale, ui } from '../../i18n/ui';
+import { getLocaleMoments } from '../../lib/edge-content';
 
 const locale = getLocale(Astro.url.pathname);
 const t = ui[locale];
 const isChinese = locale === 'zh-cn';
-const moments = (await getCollection('moments', (item) => getEntryLocale(item) === locale)).sort(
-	(a, b) => b.data.date.valueOf() - a.data.date.valueOf(),
-);
+const snapshot = Astro.locals.snapshot;
+const settings = snapshot?.settings ?? DEFAULT_SITE_SETTINGS;
+const moments = getLocaleMoments(snapshot, locale);
 const dateFormat = new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'Asia/Shanghai' });
 ---
 
 <!doctype html>
 <html lang={locale}>
 	<head>
-		<BaseHead title={`${t.momentsTitle} — ${SITE_TITLE}`} description={t.momentsDescription} />
+		<BaseHead title={`${t.momentsTitle} — ${settings.siteTitle}`} description={t.momentsDescription} />
 	</head>
 	<body>
 		<Header />
@@ -35,15 +35,14 @@ const dateFormat = new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'sh
 
 			<section class="moments-feed" aria-label={t.momentsTitle}>
 				
-				{moments.map(async (moment) => {
-					const { Content } = await render(moment);
-					const id = `moment-${moment.id.split('/').slice(2).join('-')}`;
+				{moments.map((moment) => {
+					const id = `moment-${moment.id}`;
 					return (
 						<article class="moment" id={id}>
 							<div class="moment-avatar" aria-hidden="true">K</div>
 							<div class="moment-content">
 								<header class="moment-author">Kvxin</header>
-								<div class="moment-body"><Content /></div>
+								<div class="moment-body"><Fragment set:html={moment.renderedHtml} /></div>
 								{moment.data.images && moment.data.images.length > 0 && (
 									<MomentGallery images={moment.data.images} isChinese={isChinese} id={id} />
 								)}

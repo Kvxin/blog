@@ -1,0 +1,19 @@
+# Copy to .dev.vars for local `wrangler dev` testing. Never commit .dev.vars.
+# In production, set these as Worker secrets via `pnpm wrangler secret put <NAME>`.
+ADMIN_EMAIL=admin@example.com
+ADMIN_PASSWORD=replace-with-at-least-12-random-characters
+ADMIN_NAME=管理员
+
+# Cloudflare Turnstile (below are Cloudflare's official dummy keys that always pass locally).
+# Replace with real keys from Cloudflare Dashboard -> Turnstile for production.
+TURNSTILE_SITE_KEY=1x00000000000000000000AA
+TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
+
+# Optional: only required if you store a custom OpenAI API key in AI Settings (64 hex chars).
+# Not required when using free Cloudflare Workers AI.
+AI_ENCRYPTION_KEY=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+
+# Local dev convenience overrides (leave defaults in wrangler.jsonc for production):
+SESSION_SECURE=false
+ADMIN_ORIGIN=http://127.0.0.1:8788
+BLOG_SITE_URL=http://127.0.0.1:8788

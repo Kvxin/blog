@@ -15,7 +15,7 @@ export function ImageUpload({ onUploaded }: { onUploaded?: (image: MediaRecord) 
       setBusy(true);
       void uploadImage(file).then(async (image) => {
         await client.invalidateQueries({ queryKey: ['media'] });
-        message.success('图片已上传到七牛云 blog/');
+        message.success('图片已上传到 Cloudflare R2');
         onUploaded?.(image);
       }).catch((error) => message.error(errorMessage(error))).finally(() => setBusy(false));
       return false;

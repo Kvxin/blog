@@ -1,9 +1,9 @@
 ---
 import HomePage from '../../components/pages/HomePage.astro';
-import { getLocaleStaticPaths } from '../../i18n/ui';
+import { isValidNonDefaultLocale } from '../../i18n/ui';
 
-export function getStaticPaths() {
-	return getLocaleStaticPaths();
+if (!isValidNonDefaultLocale(Astro.params.locale)) {
+	return new Response('Not found', { status: 404 });
 }
 ---
 

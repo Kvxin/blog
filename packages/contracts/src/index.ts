@@ -6,6 +6,9 @@ export type ContentStatus = z.infer<typeof contentStatusSchema>;
 export const healthResponseSchema = z.object({
   status: z.literal('ok'),
   database: z.literal('up'),
+  kv: z.literal('up'),
+  r2: z.literal('up'),
+  workersAi: z.boolean(),
   timestamp: z.iso.datetime(),
 });
 export type HealthResponse = z.infer<typeof healthResponseSchema>;
@@ -13,12 +16,21 @@ export type HealthResponse = z.infer<typeof healthResponseSchema>;
 const localeSchema = z.string().regex(/^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/).max(35);
 const safeImageUrl = z.string().max(2048).refine((value) => {
   if (!value) return true;
+  if (value.startsWith('/cdn/') && !value.includes('..') && /^\/cdn\/[a-zA-Z0-9/_\-.]+$/.test(value)) return true;
   try { return ['https:', 'http:'].includes(new URL(value).protocol); } catch { return false; }
-}, '图片地址必须为 HTTP 或 HTTPS URL');
+}, '图片地址必须为 /cdn/ 相对路径或 HTTP/HTTPS URL');
+
+export const authConfigSchema = z.object({
+  turnstileSiteKey: z.string().nullable(),
+  turnstileEnabled: z.boolean(),
+  needsInitialSetup: z.boolean(),
+});
+export type AuthConfig = z.infer<typeof authConfigSchema>;
 
 export const loginSchema = z.object({
   email: z.email().max(254).transform((value) => value.toLowerCase()),
   password: z.string().min(1).max(256),
+  turnstileToken: z.string().max(4096).optional(),
 });
 export const adminUserSchema = z.object({ id: z.string(), email: z.email(), displayName: z.string() });
 export const authResponseSchema = z.object({ user: adminUserSchema, csrfToken: z.string() });
@@ -104,10 +116,10 @@ export const mediaListQuerySchema = z.object({
 export const mediaAltSchema = z.object({ alt: z.string().max(300) });
 export type MediaRecord = {
   id: string; storageKey: string; originalName: string; mimeType: string;
-  size: number; alt: string; createdAt: string; url: string;
+  size: number; width?: number | null; height?: number | null; alt: string; createdAt: string; url: string;
 };
 export type MediaConfig = {
-  configured: boolean; bucket: string; region: string; domain: string;
+  configured: boolean; provider: 'r2'; bucket: string; publicBaseUrl: string;
   prefix: string; maxSize: number; allowedTypes: string[];
 };
 
@@ -130,22 +142,32 @@ export type PublishingOverview = {
   posts: number; translations: number; moments: number; siteUrl: string;
 };
 
+export const aiProviderSchema = z.enum(['workers-ai', 'openai']);
+export type AiProvider = z.infer<typeof aiProviderSchema>;
+export const DEFAULT_WORKERS_AI_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
+export const DEFAULT_TRANSLATION_PROMPT = 'Translate technical blog articles and personal moments into natural, clear, accurate English while preserving tone and Markdown formatting.';
+
 export const aiConfigInputSchema = z.object({
-  name: z.string().trim().max(80),
+  provider: aiProviderSchema.default('workers-ai'),
+  workersAiModel: z.string().trim().max(200).default(DEFAULT_WORKERS_AI_MODEL),
+  name: z.string().trim().max(80).default(''),
   baseUrl: z.string().trim().max(2048).refine((value) => {
     if (!value) return true;
     try { const url = new URL(value); return url.protocol === 'https:' && !url.username && !url.password && !url.search && !url.hash; } catch { return false; }
-  }, '接口地址必须为无账号、查询参数或片段的 HTTPS URL'),
+  }, '接口地址必须为无账号、查询参数或片段的 HTTPS URL').default(''),
   apiKey: z.string().trim().max(4096).optional(),
   clearApiKey: z.boolean().optional(),
-  model: z.string().trim().max(200),
-  prompt: z.string().trim().max(20_000),
-  temperature: z.number().min(0).max(2).nullable(),
-  maxTokens: z.number().int().min(1).max(32768).nullable(),
+  model: z.string().trim().max(200).default(''),
+  prompt: z.string().trim().max(20_000).default(DEFAULT_TRANSLATION_PROMPT),
+  temperature: z.number().min(0).max(2).nullable().default(null),
+  maxTokens: z.number().int().min(1).max(32768).nullable().default(null),
   expectedUpdatedAt: z.iso.datetime().nullable(),
 }).strict();
 export type AiConfigInput = z.infer<typeof aiConfigInputSchema>;
-export type AiConfig = Omit<AiConfigInput, 'apiKey' | 'clearApiKey' | 'expectedUpdatedAt'> & { hasApiKey: boolean; updatedAt: string | null };
+export type AiConfig = Omit<AiConfigInput, 'apiKey' | 'clearApiKey' | 'expectedUpdatedAt'> & {
+  hasApiKey: boolean; workersAiAvailable: boolean; updatedAt: string | null;
+};
+
 export const aiTranslateInputSchema = z.object({
   kind: z.enum(['post', 'moment']),
   sourceLocale: z.string().min(1).max(35),
@@ -157,3 +179,74 @@ export const aiTranslateInputSchema = z.object({
 }).strict();
 export type AiTranslateInput = z.infer<typeof aiTranslateInputSchema>;
 export type AiTranslation = { title?: string; description?: string; content: string; location?: string; imageAlts?: string[] };
+
+export const aiSummaryInputSchema = z.object({
+  locale: localeSchema,
+  title: z.string().max(200).optional(),
+  content: z.string().min(1).max(200_000),
+}).strict();
+export type AiSummaryInput = z.infer<typeof aiSummaryInputSchema>;
+export type AiSummaryResult = { summary: string };
+
+export const DEFAULT_SITE_SETTINGS = {
+  siteTitle: 'KVXIN BLOG',
+  siteDescriptionEn: 'Writing and thoughts on engineering, design, and technology.',
+  siteDescriptionZh: '记录技术探索、产品思考与生活片段的个人博客。',
+  heroStatementEn: 'Welcome to KVXIN BLOG. Documenting technology, thoughts, and reflections.',
+  heroStatementZh: '欢迎来到 KVXIN BLOG。记录技术探索、产品思考与日常随笔。',
+  githubUrl: 'https://github.com/Kvxin',
+  bilibiliUrl: 'https://space.bilibili.com/36729870',
+  enableThemeToggle: true,
+  cfWebAnalyticsToken: '',
+} as const;
+
+export const siteSettingsInputSchema = z.object({
+  siteTitle: z.string().trim().min(1, '请输入站点标题').max(80).default(DEFAULT_SITE_SETTINGS.siteTitle),
+  siteDescriptionEn: z.string().trim().max(300).default(DEFAULT_SITE_SETTINGS.siteDescriptionEn),
+  siteDescriptionZh: z.string().trim().max(300).default(DEFAULT_SITE_SETTINGS.siteDescriptionZh),
+  heroStatementEn: z.string().trim().max(300).default(DEFAULT_SITE_SETTINGS.heroStatementEn),
+  heroStatementZh: z.string().trim().max(300).default(DEFAULT_SITE_SETTINGS.heroStatementZh),
+  githubUrl: z.string().trim().max(500).refine((v) => !v || v.startsWith('https://'), '请使用 HTTPS 链接').default(DEFAULT_SITE_SETTINGS.githubUrl),
+  bilibiliUrl: z.string().trim().max(500).refine((v) => !v || v.startsWith('https://'), '请使用 HTTPS 链接').default(DEFAULT_SITE_SETTINGS.bilibiliUrl),
+  enableThemeToggle: z.boolean().default(DEFAULT_SITE_SETTINGS.enableThemeToggle),
+  cfWebAnalyticsToken: z.string().trim().regex(/^(?:[a-f0-9]{32})?$/i, 'Cloudflare Web Analytics Token 应为 32 位十六进制字符').default(''),
+  expectedUpdatedAt: z.iso.datetime().nullable(),
+}).strict();
+export type SiteSettingsInput = z.infer<typeof siteSettingsInputSchema>;
+export type PublicSiteSettings = Omit<SiteSettingsInput, 'expectedUpdatedAt'>;
+export type SiteSettings = PublicSiteSettings & { updatedAt: string | null };
+
+export type SnapshotHeading = { depth: number; slug: string; text: string };
+export type PublishedPostEntry = {
+  id: string;
+  locale: string;
+  translationKey: string;
+  title: string;
+  description: string;
+  body: string;
+  renderedHtml: string;
+  headings: SnapshotHeading[];
+  coverUrl: string | null;
+  pubDate: string;
+  updatedDate: string;
+  category: { name: string; slug: string } | null;
+  tags: { name: string; slug: string }[];
+};
+export type PublishedMomentEntry = {
+  id: string;
+  locale: string;
+  body: string;
+  renderedHtml: string;
+  location: string | null;
+  images: { src: string; alt: string }[];
+  date: string;
+};
+export type PublishedSnapshot = {
+  releaseId: string | null;
+  snapshotAt: string;
+  locales: string[];
+  postCount: number;
+  posts: PublishedPostEntry[];
+  moments: PublishedMomentEntry[];
+  settings: PublicSiteSettings;
+};

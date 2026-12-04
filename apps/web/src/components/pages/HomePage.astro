@@ -1,26 +1,25 @@
 ---
+import { DEFAULT_SITE_SETTINGS } from "@blog/contracts";
 import BaseHead from "../BaseHead.astro";
 import Footer from "../Footer.astro";
 import Header from "../Header.astro";
 import FeaturedPosts from "../FeaturedPosts.astro";
-import { SITE_DESCRIPTION, SITE_TITLE } from "../../consts";
-import { getLocale, localePath, ui, getEntryLocale } from "../../i18n/ui";
-import { getCollection } from "astro:content";
+import { getLocale, localePath, ui } from "../../i18n/ui";
+import { getLocalePosts } from "../../lib/edge-content";
 
 const locale = getLocale(Astro.url.pathname);
 const t = ui[locale];
-
-const posts = (
-  await getCollection("blog", (post) => getEntryLocale(post) === locale)
-)
-  .sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf())
-  .slice(0, 5);
+const snapshot = Astro.locals.snapshot;
+const settings = snapshot?.settings ?? DEFAULT_SITE_SETTINGS;
+const description = locale === "zh-cn" ? settings.siteDescriptionZh : settings.siteDescriptionEn;
+const heroStatement = locale === "zh-cn" ? settings.heroStatementZh : settings.heroStatementEn;
+const posts = getLocalePosts(snapshot, locale).slice(0, 5);
 ---
 
 <!doctype html>
 <html lang={locale}>
   <head>
-    <BaseHead title={SITE_TITLE} description={SITE_DESCRIPTION} />
+    <BaseHead title={settings.siteTitle} description={description} />
   </head>
   <body>
     <Header />
@@ -32,13 +31,7 @@ const posts = (
           THINK.<br />
           <span class="accent-red">CREATE.</span>
         </h1>
-        <p class="hero-statement">
-          {
-            locale === "zh-cn"
-              ? "欢迎来到 KVXIN BLOG。记录技术探索、产品思考与日常随笔。"
-              : "Welcome to KVXIN BLOG. Documenting technology, thoughts, and reflections."
-          }
-        </p>
+        <p class="hero-statement">{heroStatement}</p>
       </section>
 
       <!-- Selected Articles Section -->

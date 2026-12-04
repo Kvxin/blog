@@ -1,19 +1,17 @@
 ---
-import { Image } from 'astro:assets';
-import type { CollectionEntry } from 'astro:content';
 import BaseHead from '../components/BaseHead.astro';
 import Footer from '../components/Footer.astro';
 import FormattedDate from '../components/FormattedDate.astro';
 import Header from '../components/Header.astro';
 import { getLocale, localePath, ui } from '../i18n/ui';
+import type { EdgePost } from '../lib/edge-content';
 
 const locale = getLocale(Astro.url.pathname);
 const t = ui[locale];
 
-type Props = CollectionEntry<'blog'>['data'] & { heroImageUrl?: string };
+type Props = EdgePost['data'] & { heroImageUrl?: string };
 
-const { title, description, pubDate, updatedDate, heroImage, heroImageUrl } = Astro.props;
-const { category, tags } = Astro.props;
+const { title, description, pubDate, updatedDate, heroImage, heroImageUrl, category, tags } = Astro.props;
 ---
 
 <html lang={locale}>
@@ -244,11 +242,7 @@ const { category, tags } = Astro.props;
 				<!-- Hero Image Frame -->
 				{(heroImage || heroImageUrl) && (
 					<div class="article-hero-box">
-						{(heroImageUrl || typeof heroImage === 'string') ? (
-							<img width={960} height={480} src={heroImageUrl || heroImage as string} alt="" class="hero-img" loading="lazy" decoding="async" />
-						) : (
-							<Image width={960} height={480} src={heroImage} alt="" class="hero-img" />
-						)}
+						<img width={960} height={480} src={heroImageUrl || heroImage || ''} alt="" class="hero-img" loading="lazy" decoding="async" />
 					</div>
 				)}
 

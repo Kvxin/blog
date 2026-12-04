@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, App, Button, Card, DatePicker, Form, Input, Select, Space, Spin, Typography } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useNavigate, useParams } from 'react-router-dom';
-import { postInputSchema, type PostInput, type PostRecord } from '@blog/contracts';
+import { postInputSchema, type AiSummaryResult, type PostInput, type PostRecord } from '@blog/contracts';
 import { request, errorMessage } from '../../lib/api-client';
 import { MarkdownEditor } from '../../components/MarkdownEditor';
 import { useUnsavedChanges } from '../../lib/use-unsaved-changes';
@@ -104,9 +104,36 @@ function EditorForm({ post, isNew, onCreated }: { post?: PostRecord; isNew: bool
     modal.confirm({ title: '放弃未保存的修改？', onOk: () => navigate('/posts'), okText: '放弃修改', cancelText: '继续编辑' });
   };
 
+  const [summarizingIdx, setSummarizingIdx] = useState<number | null>(null);
+  const handleSummarize = async (index: number) => {
+    const row = form.getFieldValue(['translations', index]) as FormValues['translations'][number] | undefined;
+    if (!row?.content?.trim()) {
+      message.warning('请先填写正文后再生成摘要');
+      return;
+    }
+    setSummarizingIdx(index);
+    try {
+      const result = await request<AiSummaryResult>('/ai/summarize', {
+        method: 'POST',
+        body: {
+          locale: row.locale || 'zh-cn',
+          title: row.title || undefined,
+          content: row.content,
+        },
+      });
+      form.setFieldValue(['translations', index, 'description'], result.summary);
+      setDirty(true);
+      message.success('已生成摘要，记得保存文章');
+    } catch (error) {
+      message.error(errorMessage(error));
+    } finally {
+      setSummarizingIdx(null);
+    }
+  };
+
   return <>
     <Typography.Title level={2}>{currentPost ? '编辑文章' : '新建文章'}</Typography.Title>
-    <Alert type="info" showIcon title="保存后请到发布管理构建上线" description="设置为已发布且发布时间已到的文章才会进入发布快照。保存草稿不会影响线上博客。" style={{ marginBottom: 20 }} />
+    <Alert type="info" showIcon title="保存后请到发布管理一键上线" description="设置为已发布且发布时间已到的文章会在发布后写入 Workers KV 快照并即时更新线上博客。" style={{ marginBottom: 20 }} />
     <Card>
       <Form form={form} layout="vertical" initialValues={post ?? { translationKey: '', status: 'DRAFT', categoryId: null, tagIds: [], publishedAt: null, translations: [emptyTranslation] }}
         onValuesChange={() => setDirty(true)} onFinish={(values) => mutation.mutate(values)}>
@@ -120,7 +147,7 @@ function EditorForm({ post, isNew, onCreated }: { post?: PostRecord; isNew: bool
           <TaxonomySelect kind="tags" multiple selected={currentPost?.tags ?? []} />
         </Form.Item>
         <Form.Item name="status" label="状态" rules={[{ required: true }]}>
-          <Select options={[{ value: 'DRAFT', label: '草稿' }, { value: 'PUBLISHED', label: '已发布（数据库）' }, { value: 'ARCHIVED', label: '归档' }]}
+          <Select options={[{ value: 'DRAFT', label: '草稿' }, { value: 'PUBLISHED', label: '已发布（D1）' }, { value: 'ARCHIVED', label: '归档' }]}
             onChange={(nextStatus) => {
               if (nextStatus === 'PUBLISHED' && !form.getFieldValue('publishedAt')) {
                 form.setFieldValue('publishedAt', new Date().toISOString());
@@ -138,7 +165,10 @@ function EditorForm({ post, isNew, onCreated }: { post?: PostRecord; isNew: bool
             {fields.map((field) => <Card key={field.key} title={`语言版本 ${field.name + 1}`} extra={fields.length > 1 ? <Button danger onClick={() => { remove(field.name); setDirty(true); }}>移除版本</Button> : null}>
               <Form.Item name={[field.name, 'locale']} label="语言代码" rules={[{ required: true }, { pattern: /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/, message: '例如 zh-cn、en' }]}><Input maxLength={35} /></Form.Item>
               <Form.Item name={[field.name, 'title']} label="标题" rules={[{ required: true }]}><Input maxLength={200} /></Form.Item>
-              <Form.Item name={[field.name, 'description']} label="摘要"><Input.TextArea rows={2} maxLength={500} /></Form.Item>
+              <Form.Item name={[field.name, 'description']} label="摘要"
+                extra={<Button size="small" type="link" style={{ paddingInline: 0 }} loading={summarizingIdx === field.name} disabled={summarizingIdx !== null && summarizingIdx !== field.name} onClick={() => void handleSummarize(field.name)}>AI 生成摘要</Button>}>
+                <Input.TextArea rows={2} maxLength={500} />
+              </Form.Item>
               <Form.Item name={[field.name, 'coverUrl']} label="封面图片（可选）"><ImageField /></Form.Item>
               <Form.Item name={[field.name, 'content']} label="正文" rules={[{ required: true }]}><MarkdownEditor /></Form.Item>
             </Card>)}

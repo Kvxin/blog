@@ -1,14 +1,11 @@
 ---
-import { Image } from 'astro:assets';
-import type { ImageMetadata } from 'astro';
-
 interface Props {
-	images: { src: ImageMetadata | string; alt: string }[];
+	images: { src: string; alt: string }[];
 	isChinese: boolean;
 	id: string;
 }
 const { images, isChinese, id } = Astro.props;
-const imageUrl = (src: ImageMetadata | string) => typeof src === 'string' ? src : src.src;
+const imageUrl = (src: string) => src;
 ---
 
 <moment-gallery class="gallery" role="region" aria-label={isChinese ? '动态配图' : 'Moment photos'}>
@@ -18,7 +15,7 @@ const imageUrl = (src: ImageMetadata | string) => typeof src === 'string' ? src 
 	<div class="gallery-viewport" id={`${id}-photos`} tabindex="0" aria-label={isChinese ? '图片列表，可使用左右方向键滚动' : 'Photo list; use the left and right arrow keys to scroll'}>
 		{images.map((image) => (
 			<a class="gallery-photo" href={imageUrl(image.src)} target="_blank" rel="noopener noreferrer" aria-label={`${isChinese ? '查看图片' : 'View photo'}: ${image.alt}`}>
-				{typeof image.src === 'string' ? <img src={image.src} alt={image.alt} width={240} height={240} loading="lazy" /> : <Image src={image.src} alt={image.alt} width={240} height={240} loading="lazy" />}
+				<img src={image.src} alt={image.alt} width={240} height={240} loading="lazy" />
 			</a>
 		))}
 	</div>

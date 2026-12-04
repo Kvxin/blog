@@ -5,6 +5,9 @@ export default defineConfig({
   base: '/admin/',
   plugins: [react()],
   server: {
-    proxy: { '/api': { target: 'http://127.0.0.1:3000' } },
+    proxy: {
+      '/api': { target: 'http://127.0.0.1:8788' },
+      '/cdn': { target: 'http://127.0.0.1:8788' },
+    },
   },
 });

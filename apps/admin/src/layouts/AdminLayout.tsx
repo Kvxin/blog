@@ -61,14 +61,14 @@ export function AdminLayout() {
           </div>
           {mobile ? <Dropdown trigger={['click']} menu={{ items: [
             { key: 'user', label: auth.session?.user.displayName, disabled: true },
-            { key: 'blog', label: <a href="https://kvxin.top/" target="_blank" rel="noopener noreferrer">查看博客</a>, icon: <ExportOutlined /> },
+            { key: 'blog', label: <a href="/" target="_blank" rel="noopener noreferrer">查看博客</a>, icon: <ExportOutlined /> },
             { key: 'logout', label: '退出登录', icon: <LogoutOutlined />, onClick: () => void signOut() },
           ] }}><Button type="text" icon={<UserOutlined />} aria-label="账户菜单" /></Dropdown> :
-          <Space><Typography.Link href="https://kvxin.top/" target="_blank" rel="noopener noreferrer">查看博客</Typography.Link><Button onClick={() => void signOut()}>退出登录</Button></Space>}
+          <Space><Typography.Link href="/" target="_blank" rel="noopener noreferrer">查看博客</Typography.Link><Button onClick={() => void signOut()}>退出登录</Button></Space>}
         </Layout.Header>
         <Layout.Content className="admin-content">
-          <Alert className="admin-publish-notice" type="info" showIcon title={mobile ? '保存后到发布管理构建上线' : '内容保存后，请到发布管理构建上线'}
-            description={mobile ? undefined : '发布管理会构建已发布且发布时间已到的内容；构建失败保留当前线上版本。'} />
+          <Alert className="admin-publish-notice" type="info" showIcon title={mobile ? '保存后到发布管理同步上线' : '内容保存在 Cloudflare D1，发布后同步到边缘节点'}
+            description={mobile ? undefined : '发布管理会将已发布且到时的内容写入 KV 线上快照，毫秒级生效并支持瞬时回滚。'} />
           <div className="page-content"><Outlet /></div>
         </Layout.Content>
       </Layout>

@@ -1,17 +1,25 @@
 // @ts-check
 
-import mdx from '@astrojs/mdx';
-import sitemap from '@astrojs/sitemap';
-import { defineConfig } from 'astro/config';
+import cloudflare from '@astrojs/cloudflare';
 import tailwindcss from '@tailwindcss/vite';
+import { defineConfig } from 'astro/config';
 import { defaultLocale, locales } from './src/i18n/locales.ts';
 
 // https://astro.build/config
 export default defineConfig({
-	site: process.env.BLOG_SITE_URL || 'https://kvxin.github.io',
-	base: process.env.BLOG_BASE_PATH || '/blog',
-	output: 'static',
-  ...(process.env.BLOG_CONTENT_SNAPSHOT ? { cacheDir: './.cache' } : {}),
+	site: process.env.BLOG_SITE_URL || 'https://kvxin.top',
+	base: '/',
+	output: 'server',
+	security: {
+		// /api/* enforces strict Origin + X-CSRF-Token checks inside @blog/api middleware.
+		checkOrigin: false,
+	},
+	adapter: cloudflare({
+		configPath: '../../wrangler.jsonc',
+		imageService: 'passthrough',
+		sessionKVBindingName: 'KV',
+		prerenderEnvironment: 'node',
+	}),
 	i18n: {
 		locales,
 		defaultLocale,
@@ -19,6 +27,7 @@ export default defineConfig({
 			prefixDefaultLocale: false,
 		},
 	},
-	integrations: [mdx(), sitemap()],
-	vite: { plugins: [tailwindcss()], ...(process.env.BLOG_CONTENT_SNAPSHOT ? { cacheDir: './.vite-cache' } : {}) },
+	vite: {
+		plugins: [tailwindcss()],
+	},
 });

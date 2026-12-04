@@ -1,11 +1,10 @@
 ---
-import { Image } from 'astro:assets';
-import type { CollectionEntry } from 'astro:content';
 import FormattedDate from './FormattedDate.astro';
 import { localePath, type Locale } from '../i18n/ui';
+import type { EdgePost } from '../lib/edge-content';
 
 interface Props {
-	posts: CollectionEntry<'blog'>[];
+	posts: EdgePost[];
 	locale: Locale;
 }
 const { posts, locale } = Astro.props;
@@ -25,7 +24,7 @@ const offsets = ['0%', '4%', '1%', '6%', '2%'];
 				<span class="post-arrow" aria-hidden="true">↗</span>
 				{post.data.heroImage && (
 					<div class="post-preview" aria-hidden="true">
-						{typeof post.data.heroImage === 'string' ? <img src={post.data.heroImage} alt="" width={480} height={240} class="preview-image" loading="lazy" /> : <Image src={post.data.heroImage} alt="" width={480} class="preview-image" />}
+						<img src={post.data.heroImage} alt="" width={480} height={240} class="preview-image" loading="lazy" />
 					</div>
 				)}
 			</a>

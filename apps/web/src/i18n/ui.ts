@@ -56,6 +56,10 @@ export function stripBase(pathname: string) {
 		: pathname;
 }
 
+export function isValidNonDefaultLocale(locale: string | undefined): locale is Locale {
+	return Boolean(locale && locale !== defaultLocale && locales.includes(locale));
+}
+
 export function getLocaleStaticPaths() {
 	return locales.filter((locale) => locale !== defaultLocale).map((locale) => ({ params: { locale } }));
 }

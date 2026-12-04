@@ -1,0 +1,36 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "kvxin-blog",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "vars": {
+    "BLOG_SITE_URL": "https://kvxin.top",
+    "ADMIN_ORIGIN": "https://kvxin.top",
+    "SESSION_SECURE": "true",
+    "MEDIA_PREFIX": "blog/",
+    "PUBLISH_KEEP_RELEASES": "20"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "blog-db",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "apps/api/drizzle"
+    }
+  ],
+  "kv_namespaces": [
+    {
+      "binding": "KV",
+      "id": "00000000000000000000000000000000"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "MEDIA",
+      "bucket_name": "blog-media"
+    }
+  ],
+  "ai": {
+    "binding": "AI"
+  }
+}

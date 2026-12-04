@@ -31,9 +31,10 @@ export function MarkdownEditor({ value = '', onChange }: { value?: string; onCha
     queryFn: () => request<MediaConfig>('/media/config'),
     staleTime: 300_000,
   });
-  const trustedPrefix = mediaConfig.data
-    ? `${mediaConfig.data.domain.replace(/\/+$/, '')}/${mediaConfig.data.prefix}`
-    : 'https://cdn.kvxin.top/blog/';
+  const mediaBase = (mediaConfig.data?.publicBaseUrl || '/cdn').replace(/\/+$/, '');
+  const mediaPrefix = mediaConfig.data?.prefix || 'blog/';
+  const isTrustedImage = (src?: string) =>
+    Boolean(src && (src.startsWith(`/cdn/${mediaPrefix}`) || src.startsWith(`${mediaBase}/${mediaPrefix}`)));
 
   const activeMode: EditorMode = mobile && mode === 'split' ? 'edit' : mode;
 
@@ -151,10 +152,10 @@ export function MarkdownEditor({ value = '', onChange }: { value?: string; onCha
 
   const previewPane = (
     <div className="markdown-preview">
-      <Typography.Paragraph type="secondary">预览不执行原始 HTML/MDX，仅加载本项目七牛云图片。</Typography.Paragraph>
+      <Typography.Paragraph type="secondary">预览不执行原始 HTML/MDX，仅加载本项目 R2 图床图片。</Typography.Paragraph>
       <ReactMarkdown skipHtml components={{
         a: ({ children, href }) => <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>,
-        img: ({ alt, src }) => src?.startsWith(trustedPrefix) ? <img src={src} alt={alt} loading="lazy" referrerPolicy="no-referrer" /> : <span>[图片：{alt || '未填写说明'}]</span>,
+        img: ({ alt, src }) => isTrustedImage(src) ? <img src={src} alt={alt} loading="lazy" referrerPolicy="no-referrer" /> : <span>[图片：{alt || '未填写说明'}]</span>,
       }}>{value}</ReactMarkdown>
     </div>
   );

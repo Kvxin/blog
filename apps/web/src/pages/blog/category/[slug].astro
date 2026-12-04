@@ -1,33 +1,16 @@
 ---
-import { type CollectionEntry, getCollection } from 'astro:content';
 import TaxonomyArchive from '../../../components/pages/TaxonomyArchive.astro';
-import { defaultLocale, getEntryLocale } from '../../../i18n/ui';
+import { defaultLocale } from '../../../i18n/ui';
+import { getLocalePosts } from '../../../lib/edge-content';
 
-export async function getStaticPaths() {
-	const posts = (await getCollection('blog', (post) => getEntryLocale(post) === defaultLocale)).sort(
-		(a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf(),
-	);
-	const groups = new Map<string, { term: { name: string; slug: string }; posts: CollectionEntry<'blog'>[] }>();
-	for (const post of posts) {
-		const category = post.data.category;
-		if (!category) continue;
-		const existing = groups.get(category.slug);
-		if (existing) existing.posts.push(post);
-		else groups.set(category.slug, { term: category, posts: [post] });
-	}
-	return Array.from(groups.entries()).map(([slug, group]) => ({
-		params: { slug },
-		props: { term: group.term, posts: group.posts, allLocalePosts: posts },
-	}));
+const slug = decodeURIComponent(Astro.params.slug ?? '').replace(/^\/+|\/+$/g, '');
+const allLocalePosts = getLocalePosts(Astro.locals.snapshot, defaultLocale);
+const posts = allLocalePosts.filter((post) => post.data.category?.slug === slug);
+const term = posts[0]?.data.category;
+
+if (!term || posts.length === 0) {
+	return new Response('Not found', { status: 404 });
 }
-
-type Props = {
-	term: { name: string; slug: string };
-	posts: CollectionEntry<'blog'>[];
-	allLocalePosts: CollectionEntry<'blog'>[];
-};
-
-const { term, posts, allLocalePosts } = Astro.props;
 ---
 
 <TaxonomyArchive kind="category" term={term} posts={posts} allLocalePosts={allLocalePosts} />

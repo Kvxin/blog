@@ -33,3 +33,15 @@ jobs:
         run: pnpm test
       - name: Build
         run: pnpm build
+      - name: Check Cloudflare Worker gzipped bundle size (< 3 MB Free Tier limit)
+        run: |
+          node -e "
+            const fs = require('node:fs'), path = require('node:path'), zlib = require('node:zlib');
+            function walk(d){return fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(path.join(d,e.name)):[path.join(d,e.name)])}
+            const files = walk('apps/web/dist/server').filter(f => f.endsWith('.js') || f.endsWith('.mjs') || f.endsWith('.wasm'));
+            const gzip = files.reduce((s, f) => s + zlib.gzipSync(fs.readFileSync(f)).length, 0);
+            console.log('Worker gzipped bundle size:', gzip, 'bytes (~' + (gzip / 1024).toFixed(1) + ' KB)');
+            if (gzip >= 3_000_000) throw new Error('Worker exceeds Cloudflare Workers Free 3 MB gzipped limit');
+          "
+      - name: Cloudflare Wrangler Smoke Test
+        run: pnpm test:smoke
